@@ -181,6 +181,28 @@
 
   .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 60; font-size: 14px; }
 
+  /* ===== Bibliothek / Playlists ===== */
+  .liste h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--grau); margin: 20px 0 6px; }
+  .liste h2.gross { font-size: 22px; text-transform: none; letter-spacing: 0; color: #000; margin: 4px 0 12px; }
+  .song-item .nr { width: 28px; text-align: right; color: var(--grau); font-size: 14px; flex: none; }
+  .song-item .pl { display: inline-block; background: #EEF2F8; border-radius: 8px; padding: 0 6px; margin: 3px 4px 0 0; font-size: 11px; color: #2B4C7E; }
+  .dlg .scroll { max-height: 52vh; overflow-y: auto; border: 1px solid #e3e3e3; border-radius: 8px; padding: 2px 8px; margin-top: 8px; }
+  .dlg .scroll .cb { margin: 0; padding: 9px 0; border-bottom: 1px solid #f0f0f0; }
+
+  /* ===== Play-Ansicht ===== */
+  .play { position: fixed; inset: 0; z-index: 40; background: #fff; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .play-flaeche { position: absolute; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); right: env(safe-area-inset-right);
+    padding: 8px; display: flex; justify-content: center; align-items: flex-start; overflow: hidden; }
+  .play-blatt { max-width: none !important; margin: 0 !important; padding: 0 !important; flex: none; }
+  .play-blatt > header { margin-bottom: 10px; }
+  .play-spalten { display: flex; gap: 28px; align-items: flex-start; }
+  .play-spalte { flex: none; }
+  .play-leiste { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top));
+    background: rgba(247,247,247,.97); border-bottom: 1px solid #ccc; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+  .play-leiste .titel { flex: 1; text-align: center; font-weight: bold; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #playMess { position: absolute; left: -30000px; top: 0; visibility: hidden; }
+
   /* ===== Druck ===== */
   @media print {
     .no-print, .topbar, .editor, .teil-werkzeug, .takt-plus, .teil-plus, .toast, .dlg-hg { display: none !important; }
@@ -198,6 +220,8 @@
 <div class="topbar" id="topbar"></div>
 <main id="ansicht"></main>
 <div class="editor hidden" id="editor"></div>
+<div class="play hidden" id="play"><div class="play-flaeche" id="playFlaeche"></div><div class="play-leiste hidden" id="playLeiste"></div></div>
+<div id="playMess" class="blatt play-blatt"></div>
 <input type="file" id="datei" class="hidden" accept=".json,.html,.htm,application/json,text/html" multiple>
 
 <script>
@@ -228,6 +252,15 @@ let auswahl = null;       // {pi, bi, ei}
 let edModus = 'neu';      // 'neu' = Note einfügen, 'aendern' = Auswahl ändern
 let zwischenablage = null;
 let undo = [];
+const PLAYLISTS = 'bla.playlists.v1';
+let playlists = ladeJSON(PLAYLISTS, []); if (!Array.isArray(playlists)) playlists = [];
+let plAktiv = null;       // geöffnete Playlist (Listenansicht)
+let herkunft = null;      // von wo ein Song geöffnet wurde: Playlist-ID oder null = Bibliothek
+let play = null;          // Play-Ansicht: {ids, i, plId}
+function plSpeichern() {
+  try { localStorage.setItem(PLAYLISTS, JSON.stringify(playlists)); }
+  catch (e) { meldung('Speichern fehlgeschlagen – bitte exportieren!'); }
+}
 
 function ladeJSON(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
 function laden() { const d = ladeJSON(SPEICHER, []); return Array.isArray(d) ? d : []; }
@@ -435,90 +468,191 @@ function wertIcon(dur, pause) {
 }
 
 /* ---------- Obere Leiste ---------- */
+function plName(id) { const p = playlists.find(x => x.id === id); return p ? p.name : ''; }
 function zeichneLeiste() {
   const s = song(); const L = $('#topbar');
   if (!s) {
-    L.innerHTML = `<span class="titel">🎸 Bass Leadsheet</span>`;
+    const pl = plAktiv && playlists.find(x => x.id === plAktiv);
+    L.innerHTML = pl ? `<button class="btn" data-a="bib">‹ Bibliothek</button><span class="titel">${esc(pl.name)}</span>`
+                     : `<span class="titel">🎸 Bass Leadsheet</span>`;
     return;
   }
+  const zurueck = herkunft && plName(herkunft) ? '‹ ' + plName(herkunft) : '‹ Bibliothek';
   L.innerHTML = `
-    <button class="btn" data-a="liste">‹ Songs</button>
+    <button class="btn" data-a="liste">${esc(zurueck)}</button>
     <span class="titel">${esc(s.titel || 'Ohne Titel')}</span>
     <button class="btn ${einst.toene ? 'an' : ''}" data-a="toene" title="Töne über dem Rhythmus anzeigen">♪ Töne</button>
     ${bearbeiten ? `<button class="btn" data-a="undo" ${undo.length ? '' : 'disabled'}>↶</button>
-                   <button class="btn" data-a="songdaten">Song-Daten</button>` : `<button class="btn" data-a="drucken">Drucken</button>`}
+                   <button class="btn" data-a="songdaten">Song-Daten</button>`
+                 : `<button class="btn" data-a="drucken">Drucken</button><button class="btn" data-a="play">▶ Play</button>`}
     <button class="btn ${bearbeiten ? 'primaer' : ''}" data-a="bearbeiten">${bearbeiten ? 'Fertig' : '✎ Bearbeiten'}</button>`;
 }
 $('#topbar').addEventListener('click', ev => {
-  const b = ev.target.closest('[data-a]'); if (!b) return;
+  const b = ev.target.closest('[data-a]'); if (!b || b.disabled) return;
   const a = b.dataset.a;
-  if (a === 'liste') { schliesseEditor(); aktId = null; bearbeiten = false; undo = []; zeige(); }
+  if (a === 'bib') { plAktiv = null; zeige(); }
+  else if (a === 'liste') {
+    schliesseEditor(); aktId = null; bearbeiten = false; undo = [];
+    plAktiv = herkunft && playlists.some(p => p.id === herkunft) ? herkunft : null; zeige();
+  }
   else if (a === 'toene') { einst.toene = !einst.toene; einstSpeichern(); zeichneLeiste(); zeichneBlatt(); }
   else if (a === 'bearbeiten') { bearbeiten = !bearbeiten; if (!bearbeiten) schliesseEditor(); zeichneLeiste(); zeichneBlatt(); }
   else if (a === 'undo') rueckgaengig();
   else if (a === 'songdaten') songDatenDialog();
   else if (a === 'drucken') window.print();
+  else if (a === 'play') starteAusSong();
 });
 
-/* ---------- Song-Liste ---------- */
+/* ---------- Bibliothek & Playlists ---------- */
 let suche = '';
-function zeichneListe() {
+function nachTitel(a, b) { return (a.titel || '').localeCompare(b.titel || '', 'de'); }
+function songMeta(s) { return [s.interpret, s.tonart, (s.taktZ || 4) + '/' + (s.taktN || 4)].filter(Boolean).join(' · '); }
+function plBereinigen() { playlists.forEach(p => { p.songIds = p.songIds.filter(id => songs.some(s => s.id === id)); }); }
+
+function zeichneBibliothek() {
   const M = $('#ansicht');
-  const liste = songs.slice().sort((a, b) => (a.titel || '').localeCompare(b.titel || '', 'de'))
+  plBereinigen();
+  const liste = songs.slice().sort(nachTitel)
     .filter(s => !suche || ((s.titel || '') + ' ' + (s.interpret || '')).toLowerCase().includes(suche.toLowerCase()));
   M.innerHTML = `<div class="liste">
+    <h2>Playlists</h2>
+    ${playlists.map(p => `<div class="song-item">
+        <div class="st" data-l="plauf" data-id="${p.id}"><b>☰ ${esc(p.name)}</b><small>${p.songIds.length} Song${p.songIds.length === 1 ? '' : 's'}</small></div>
+        <button class="btn" data-l="plplay" data-id="${p.id}" ${p.songIds.length ? '' : 'disabled'} title="Abspielen">▶</button>
+      </div>`).join('') || `<div class="leer-hinweis" style="padding:10px 4px;text-align:left">Noch keine Playlists.</div>`}
+    <div class="aktionen" style="margin-top:8px"><button class="btn" data-l="plneu">＋ Neue Playlist</button></div>
+
+    <h2>Alle Songs (${songs.length})</h2>
     <div class="aktionen">
       <button class="btn primaer" data-l="neu">＋ Neuer Song</button>
       <button class="btn" data-l="import">Importieren</button>
-      <button class="btn" data-l="exportalle" ${songs.length ? '' : 'disabled'}>Alle exportieren</button>
+      <button class="btn" data-l="exportalle" ${songs.length ? '' : 'disabled'}>Alles sichern</button>
     </div>
     ${songs.length > 5 ? `<input type="search" id="suche" placeholder="Suchen …" value="${esc(suche)}">` : ''}
-    ${songs.length ? liste.map(s => `
-      <div class="song-item">
+    ${songs.length ? liste.map(s => {
+      const pls = playlists.filter(p => p.songIds.includes(s.id));
+      return `<div class="song-item">
         <div class="st" data-l="oeffnen" data-id="${s.id}"><b>${esc(s.titel || 'Ohne Titel')}</b>
-          <small>${esc([s.interpret, s.tonart, (s.taktZ || 4) + '/' + (s.taktN || 4)].filter(Boolean).join(' · '))}</small></div>
+          <small>${esc(songMeta(s))}</small>${pls.length ? `<div>${pls.map(p => `<span class="pl">☰ ${esc(p.name)}</span>`).join('')}</div>` : ''}</div>
+        <button class="btn" data-l="zupl" data-id="${s.id}" title="Zu Playlists hinzufügen">＋☰</button>
         <button class="btn" data-l="dup" data-id="${s.id}" title="Duplizieren">⧉</button>
         <button class="btn" data-l="export" data-id="${s.id}" title="Exportieren">⇪</button>
         <button class="btn gefahr" data-l="del" data-id="${s.id}" title="Löschen">🗑</button>
-      </div>`).join('') : `<div class="leer-hinweis">Noch keine Songs.<br>Lege einen neuen Song an oder importiere ein Leadsheet (.html) bzw. eine Sicherung (.json).</div>`}
+      </div>`; }).join('') : `<div class="leer-hinweis">Noch keine Songs.<br>Lege einen neuen Song an oder importiere ein Leadsheet (.html) bzw. eine Sicherung (.json).</div>`}
   </div>`;
   const su = $('#suche');
-  if (su) su.addEventListener('input', () => { suche = su.value; const pos = su.selectionStart; zeichneListe(); const n = $('#suche'); n.focus(); n.setSelectionRange(pos, pos); });
+  if (su) su.addEventListener('input', () => { suche = su.value; const pos = su.selectionStart; zeichneBibliothek(); const n = $('#suche'); n.focus(); n.setSelectionRange(pos, pos); });
 }
+
+function zeichnePlaylist() {
+  const M = $('#ansicht');
+  const pl = playlists.find(x => x.id === plAktiv);
+  if (!pl) { plAktiv = null; return zeichneBibliothek(); }
+  plBereinigen();
+  M.innerHTML = `<div class="liste">
+    <h2 class="gross">☰ ${esc(pl.name)}</h2>
+    <div class="aktionen">
+      <button class="btn primaer" data-l="plplay" data-id="${pl.id}" ${pl.songIds.length ? '' : 'disabled'}>▶ Play</button>
+      <button class="btn" data-l="plsongs">＋ Songs auswählen</button>
+      <button class="btn" data-l="plname">Umbenennen</button>
+      <button class="btn" data-l="plexport" ${pl.songIds.length ? '' : 'disabled'}>Exportieren</button>
+      <button class="btn gefahr" data-l="pldel">Löschen</button>
+    </div>
+    ${pl.songIds.length ? pl.songIds.map((id, i) => { const s = songs.find(x => x.id === id); return `<div class="song-item">
+        <span class="nr">${i + 1}.</span>
+        <div class="st" data-l="oeffnen" data-id="${id}"><b>${esc(s.titel || 'Ohne Titel')}</b><small>${esc(songMeta(s))}</small></div>
+        <button class="btn" data-l="plplayab" data-i="${i}" title="Ab hier abspielen">▶</button>
+        <button class="btn" data-l="plhoch" data-i="${i}" ${i ? '' : 'disabled'} title="nach oben">↑</button>
+        <button class="btn" data-l="plrunter" data-i="${i}" ${i < pl.songIds.length - 1 ? '' : 'disabled'} title="nach unten">↓</button>
+        <button class="btn gefahr" data-l="plraus" data-i="${i}" title="Aus Playlist entfernen">✕</button>
+      </div>`; }).join('') : `<div class="leer-hinweis">Noch keine Songs in dieser Playlist.<br>Über „＋ Songs auswählen“ hinzufügen.</div>`}
+  </div>`;
+}
+
 $('#ansicht').addEventListener('click', ev => {
-  const b = ev.target.closest('[data-l]'); if (!b) return;
-  const a = b.dataset.l, id = b.dataset.id;
-  if (a === 'neu') neuerSong();
-  else if (a === 'import') $('#datei').click();
-  else if (a === 'exportalle') exportieren(songs, 'BassLeadsheet_Sicherung_' + new Date().toISOString().slice(0, 10) + '.json');
-  else if (a === 'oeffnen') { aktId = id; bearbeiten = false; undo = []; zeige(); }
-  else if (a === 'dup') {
-    const s = kopie(songs.find(x => x.id === id)); s.id = uid(); s.titel = (s.titel || '') + ' (Kopie)';
-    songs.push(s); speichern(); zeichneListe();
-  }
-  else if (a === 'export') { const s = songs.find(x => x.id === id); exportieren([s], dateiname(s.titel) + '.json'); }
-  else if (a === 'del') {
-    const s = songs.find(x => x.id === id);
-    if (confirm(`„${s.titel || 'Ohne Titel'}“ wirklich löschen?`)) { songs = songs.filter(x => x.id !== id); speichern(); zeichneListe(); }
+  if (song()) return;
+  const b = ev.target.closest('[data-l]'); if (!b || b.disabled) return;
+  const a = b.dataset.l, id = b.dataset.id, i = +b.dataset.i;
+  const pl = playlists.find(x => x.id === plAktiv);
+  switch (a) {
+    case 'neu': return neuerSong();
+    case 'import': return $('#datei').click();
+    case 'exportalle': return exportieren(songs, playlists, 'BassLeadsheet_Sicherung_' + new Date().toISOString().slice(0, 10) + '.json');
+    case 'oeffnen': aktId = id; herkunft = plAktiv; bearbeiten = false; undo = []; return zeige();
+    case 'dup': {
+      const s = kopie(songs.find(x => x.id === id)); s.id = uid(); s.titel = (s.titel || '') + ' (Kopie)';
+      songs.push(s); speichern(); return zeige();
+    }
+    case 'export': { const s = songs.find(x => x.id === id); return exportieren([s], [], dateiname(s.titel) + '.json'); }
+    case 'del': {
+      const s = songs.find(x => x.id === id);
+      if (!confirm(`„${s.titel || 'Ohne Titel'}“ wirklich löschen? Er wird auch aus allen Playlists entfernt.`)) return;
+      songs = songs.filter(x => x.id !== id); plBereinigen(); speichern(); plSpeichern(); return zeige();
+    }
+    case 'zupl': return zuPlaylistDialog(id);
+    case 'plneu': return formular('Neue Playlist', [{ k: 'name', l: 'Name', v: '', ph: 'z. B. Probe Dienstag' }], w => {
+      const n = w.name.trim(); if (!n) return;
+      playlists.push({ id: uid(), name: n, songIds: [] }); plSpeichern(); zeige();
+    });
+    case 'plauf': plAktiv = id; return zeige();
+    case 'plplay': { const p = playlists.find(x => x.id === id); return starte(p.songIds, 0, p.id); }
+    case 'plplayab': return starte(pl.songIds, i, pl.id);
+    case 'plhoch': case 'plrunter': {
+      const z = a === 'plhoch' ? i - 1 : i + 1;
+      const t = pl.songIds.splice(i, 1)[0]; pl.songIds.splice(z, 0, t); plSpeichern(); return zeichnePlaylist();
+    }
+    case 'plraus': pl.songIds.splice(i, 1); plSpeichern(); return zeichnePlaylist();
+    case 'plsongs': return songsAuswahlDialog(pl);
+    case 'plname': return formular('Playlist umbenennen', [{ k: 'name', l: 'Name', v: pl.name }], w => {
+      if (w.name.trim()) { pl.name = w.name.trim(); plSpeichern(); zeige(); }
+    });
+    case 'plexport': {
+      const ids = [...new Set(pl.songIds)];
+      return exportieren(ids.map(x => songs.find(s => s.id === x)), [pl], 'Playlist_' + dateiname(pl.name) + '.json');
+    }
+    case 'pldel':
+      if (!confirm(`Playlist „${pl.name}“ löschen? Die Songs selbst bleiben erhalten.`)) return;
+      playlists = playlists.filter(x => x !== pl); plSpeichern(); plAktiv = null; return zeige();
   }
 });
 
+function zuPlaylistDialog(sid) {
+  const s = songs.find(x => x.id === sid);
+  const felder = [];
+  if (playlists.length) felder.push({ t: 'scroll', f: playlists.map(p => ({ k: 'pl_' + p.id, l: p.name, t: 'cb', v: p.songIds.includes(sid) })) });
+  felder.push({ k: 'neu', l: 'Neue Playlist anlegen (optional)', v: '', ph: 'Name der neuen Playlist' });
+  formular(`„${s.titel || 'Ohne Titel'}“ in Playlists`, felder, w => {
+    playlists.forEach(p => {
+      const drin = p.songIds.includes(sid), soll = !!w['pl_' + p.id];
+      if (soll && !drin) p.songIds.push(sid);
+      if (!soll && drin) p.songIds = p.songIds.filter(x => x !== sid);
+    });
+    if (w.neu && w.neu.trim()) playlists.push({ id: uid(), name: w.neu.trim(), songIds: [sid] });
+    plSpeichern(); zeige();
+  });
+}
+function songsAuswahlDialog(pl) {
+  if (!songs.length) { meldung('Noch keine Songs vorhanden'); return; }
+  const sortiert = songs.slice().sort(nachTitel);
+  formular(`Songs in „${pl.name}“`, [{ t: 'scroll', f: sortiert.map(s => ({ k: 's_' + s.id, l: s.titel || 'Ohne Titel', t: 'cb', v: pl.songIds.includes(s.id) })) }], w => {
+    pl.songIds = pl.songIds.filter(id => w['s_' + id]);
+    sortiert.forEach(s => { if (w['s_' + s.id] && !pl.songIds.includes(s.id)) pl.songIds.push(s.id); });
+    plSpeichern(); zeichnePlaylist();
+  });
+}
+
 /* ---------- Blatt ---------- */
-function zeichneBlatt() {
-  const s = song(); if (!s) return;
-  const M = $('#ansicht');
-  const scrollY = window.scrollY;
-  let h = `<div class="blatt ${bearbeiten ? 'bearbeiten' : ''}">`;
-  h += `<header ${bearbeiten ? 'data-b="songdaten"' : ''}>
+function kopfHTML(s, klickbar) {
+  return `<header ${klickbar ? 'data-b="songdaten"' : ''}>
       <div><h1>${esc(s.titel || 'Ohne Titel')}</h1>
       <div class="untertitel">${esc([s.interpret, s.untertitel].filter(Boolean).join(' · '))}</div></div>
       <div class="eckdaten"><b>${esc([s.tonart ? 'Tonart: ' + s.tonart : '', (s.taktZ || 4) + '/' + (s.taktN || 4), s.bpm ? 'ca. ' + s.bpm + ' BPM' : ''].filter(Boolean).join('  |  '))}</b>
       <small>1 Kästchen = 1 Takt</small></div></header>`;
-
-  s.teile.forEach((p, pi) => {
-    h += `<section class="teil ${p.typ} ${p.klammer ? 'wdh-klammer' : ''} ${p.fortsetzung ? 'fortsetzung' : ''}">
+}
+function teilHTML(s, p, pi, ed) {
+  let h = `<section class="teil ${p.typ} ${p.klammer ? 'wdh-klammer' : ''} ${p.fortsetzung ? 'fortsetzung' : ''}">
       <div class="name">${esc(p.name)}${p.hinweis ? `<em class="${p.hinweisRot ? 'rot' : ''}">${esc(p.hinweis)}</em>` : ''}
-      ${bearbeiten ? `<div class="teil-werkzeug">
+      ${ed ? `<div class="teil-werkzeug">
           <button class="btn" data-b="teil" data-pi="${pi}" title="Teil bearbeiten">✎</button>
           <button class="btn" data-b="hoch" data-pi="${pi}" ${pi ? '' : 'disabled'} title="nach oben">↑</button>
           <button class="btn" data-b="runter" data-pi="${pi}" ${pi < s.teile.length - 1 ? '' : 'disabled'} title="nach unten">↓</button>
@@ -526,30 +660,38 @@ function zeichneBlatt() {
           <button class="btn gefahr" data-b="teildel" data-pi="${pi}" title="Teil löschen">✕</button>
         </div>` : ''}
       </div><div class="raster">`;
-    for (let r = 0; r < Math.max(1, Math.ceil(p.takte.length / PRO_ZEILE)); r++) {
-      h += `<div class="zeile">`;
-      for (let k = 0; k < PRO_ZEILE; k++) {
-        const bi = r * PRO_ZEILE + k, t = p.takte[bi];
-        if (!t) { h += `<div class="takt fueller"></div>`; continue; }
-        const gew = auswahl && auswahl.pi === pi && auswahl.bi === bi ? ' gewaehlt' : '';
-        if (t.leer) { h += `<div class="takt leer${gew}" data-pi="${pi}" data-bi="${bi}"></div>`; continue; }
-        const A = anordnung(t, s);
-        const vor = p.takte[bi - 1];
-        const rein = !!(vor && !vor.leer && vor.events && vor.events.length && vor.events[vor.events.length - 1].tie);
-        h += `<div class="takt${gew}${A.summe > A.kap + 0.01 ? ' ueber' : ''}" data-pi="${pi}" data-bi="${bi}">
+  for (let r = 0; r < Math.max(1, Math.ceil(p.takte.length / PRO_ZEILE)); r++) {
+    h += `<div class="zeile">`;
+    for (let k = 0; k < PRO_ZEILE; k++) {
+      const bi = r * PRO_ZEILE + k, t = p.takte[bi];
+      if (!t) { h += `<div class="takt fueller"></div>`; continue; }
+      const gew = ed && auswahl && auswahl.pi === pi && auswahl.bi === bi ? ' gewaehlt' : '';
+      if (t.leer) { h += `<div class="takt leer${gew}" data-pi="${pi}" data-bi="${bi}"></div>`; continue; }
+      const A = anordnung(t, s);
+      const vor = p.takte[bi - 1];
+      const rein = !!(vor && !vor.leer && vor.events && vor.events.length && vor.events[vor.events.length - 1].tie);
+      h += `<div class="takt${gew}${A.summe > A.kap + 0.01 ? ' ueber' : ''}" data-pi="${pi}" data-bi="${bi}">
           <div class="akkord">${esc(t.akkord) || '&nbsp;'}</div>
           <div class="rhythmus">${rhythmusSVG(t, s, { toene: einst.toene, bogenRein: rein })}</div></div>`;
-      }
-      h += `</div>`;
     }
-    if (bearbeiten) h += `<div class="takt-plus"><button class="btn" data-b="taktplus" data-pi="${pi}">＋ Takt</button><button class="btn" data-b="zeileplus" data-pi="${pi}">＋ 4 Takte</button></div>`;
-    h += `</div><div class="wdh">${esc(p.wdh || '')}</div></section>`;
-  });
-
+    h += `</div>`;
+  }
+  if (ed) h += `<div class="takt-plus"><button class="btn" data-b="taktplus" data-pi="${pi}">＋ Takt</button><button class="btn" data-b="zeileplus" data-pi="${pi}">＋ 4 Takte</button></div>`;
+  h += `</div><div class="wdh">${esc(p.wdh || '')}</div></section>`;
+  return h;
+}
+function fussHTML(s) {
+  return s.fusszeile && s.fusszeile.trim() ? `<footer>${s.fusszeile.split('\n').filter(z => z.trim()).map(z => `<p>${esc(z)}</p>`).join('')}</footer>` : '';
+}
+function zeichneBlatt() {
+  const s = song(); if (!s) return;
+  const M = $('#ansicht');
+  const scrollY = window.scrollY;
+  let h = `<div class="blatt ${bearbeiten ? 'bearbeiten' : ''}">` + kopfHTML(s, bearbeiten);
+  h += s.teile.map((p, pi) => teilHTML(s, p, pi, bearbeiten)).join('');
   if (bearbeiten) h += `<div class="teil-plus"><button class="btn primaer" data-b="teilneu">＋ Teil hinzufügen</button>
       <button class="btn" data-b="fusszeile">Fußzeile bearbeiten</button></div>`;
-  if (s.fusszeile && s.fusszeile.trim()) h += `<footer>${s.fusszeile.split('\n').filter(z => z.trim()).map(z => `<p>${esc(z)}</p>`).join('')}</footer>`;
-  h += `</div>`;
+  h += fussHTML(s) + `</div>`;
   M.innerHTML = h;
   window.scrollTo(0, scrollY);
 }
@@ -755,6 +897,7 @@ $('#editor').addEventListener('click', ev => {
 function formular(titel, felder, ok, extra) {
   const hg = document.createElement('div'); hg.className = 'dlg-hg';
   const feld = f => {
+    if (f.t === 'scroll') return `<div class="scroll">${f.f.map(feld).join('')}</div>`;
     if (f.t === 'cb') return `<label class="cb"><input type="checkbox" data-k="${f.k}" ${f.v ? 'checked' : ''}> ${esc(f.l)}</label>`;
     if (f.t === 'select') return `<label>${esc(f.l)}</label><select data-k="${f.k}">${f.o.map(o => `<option value="${esc(o[0])}" ${o[0] === f.v ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
     if (f.t === 'textarea') return `<label>${esc(f.l)}</label><textarea data-k="${f.k}">${esc(f.v)}</textarea>`;
@@ -796,7 +939,7 @@ function neuerSong() {
   formular('Neuer Song', songFelder(s), w => {
     songUebernehmen(s, w);
     s.teile.push({ id: uid(), typ: 'intro', name: 'INTRO', hinweis: '', wdh: '', klammer: false, fortsetzung: false, takte: [neuerTakt(), neuerTakt(), neuerTakt(), neuerTakt()] });
-    songs.push(s); speichern(); aktId = s.id; bearbeiten = true; undo = []; zeige();
+    songs.push(s); speichern(); aktId = s.id; herkunft = null; bearbeiten = true; undo = []; zeige();
   });
 }
 function songDatenDialog() {
@@ -825,8 +968,8 @@ function teilDialog(pi) {
 
 /* ---------- Export / Import ---------- */
 function dateiname(t) { return (t || 'Song').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '_') || 'Song'; }
-async function exportieren(liste, name) {
-  const text = JSON.stringify({ app: 'BassLeadsheet', version: 1, songs: liste }, null, 1);
+async function exportieren(liste, pls, name) {
+  const text = JSON.stringify({ app: 'BassLeadsheet', version: 2, songs: liste, playlists: pls || [] }, null, 1);
   const blob = new Blob([text], { type: 'application/json' });
   try {
     const f = new File([blob], name, { type: 'application/json' });
@@ -838,29 +981,40 @@ async function exportieren(liste, name) {
 
 $('#datei').addEventListener('change', async ev => {
   const dateien = [...ev.target.files]; ev.target.value = '';
-  let neu = 0, fehler = 0;
+  let neu = 0, npl = 0, fehler = 0;
   for (const f of dateien) {
     try {
       const text = await f.text();
-      const liste = /^\s*[\[{]/.test(text) ? ausJSON(text) : [ausLeadsheetHTML(text)];
-      liste.forEach(s => {
+      const d = /^\s*[\[{]/.test(text) ? ausJSON(text) : { songs: [ausLeadsheetHTML(text)], playlists: [] };
+      const umbenannt = {};
+      d.songs.forEach(s => {
         const vorh = songs.findIndex(x => x.id === s.id);
         if (vorh >= 0) {
           if (confirm(`„${s.titel}“ ist schon vorhanden. Ersetzen? (Abbrechen = als Kopie anlegen)`)) { songs[vorh] = s; neu++; return; }
-          s.id = uid();
+          const alt = s.id; s.id = uid(); umbenannt[alt] = s.id;
         }
         songs.push(s); neu++;
       });
+      d.playlists.forEach(p => {
+        p.songIds = p.songIds.map(id => umbenannt[id] || id);
+        const v = playlists.findIndex(x => x.id === p.id);
+        if (v >= 0) playlists[v] = p; else playlists.push(p);
+        npl++;
+      });
     } catch (e) { console.error(e); fehler++; }
   }
-  speichern(); zeichneListe();
-  meldung(`${neu} Song(s) importiert` + (fehler ? `, ${fehler} Datei(en) nicht lesbar` : ''));
+  speichern(); plSpeichern(); zeige();
+  meldung(`${neu} Song(s)` + (npl ? ` und ${npl} Playlist(s)` : '') + ' importiert' + (fehler ? `, ${fehler} Datei(en) nicht lesbar` : ''));
 });
 
 function ausJSON(text) {
   const d = JSON.parse(text);
   const liste = Array.isArray(d) ? d : (d.songs || [d]);
-  return liste.filter(s => s && Array.isArray(s.teile)).map(s => Object.assign({ id: uid() }, s));
+  const pls = Array.isArray(d) ? [] : (d.playlists || []);
+  return {
+    songs: liste.filter(s => s && Array.isArray(s.teile)).map(s => Object.assign({ id: uid() }, s)),
+    playlists: pls.filter(p => p && Array.isArray(p.songIds)).map(p => ({ id: p.id || uid(), name: p.name || 'Playlist', songIds: p.songIds.slice() }))
+  };
 }
 
 /* Import der bisherigen Leadsheet-HTML-Dateien (Akkorde, Ablauf, Spielmuster) */
@@ -942,10 +1096,146 @@ function musterZuEvents(spans, kap, vorher) {
 /* ---------- Ansicht wechseln ---------- */
 function zeige() {
   zeichneLeiste();
-  if (song()) zeichneBlatt(); else zeichneListe();
+  if (song()) zeichneBlatt(); else if (plAktiv) zeichnePlaylist(); else zeichneBibliothek();
   window.scrollTo(0, 0);
 }
 zeige();
+
+/* ---------- Play-Ansicht ---------- */
+let leisteTimer = null, wachLock = null, tStart = null;
+
+function starte(ids, i, plId) {
+  ids = (ids || []).filter(id => songs.some(s => s.id === id));
+  if (!ids.length) return;
+  if (auswahl) schliesseEditor();
+  play = { ids, i: Math.max(0, Math.min(i || 0, ids.length - 1)), plId: plId || null };
+  $('#play').classList.remove('hidden');
+  document.documentElement.style.overflow = 'hidden';
+  const el = document.documentElement;
+  try {
+    const r = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (r && !(document.fullscreenElement || document.webkitFullscreenElement)) { const pr = r.call(el); if (pr && pr.catch) pr.catch(() => {}); }
+  } catch (e) {}
+  wachHalten();
+  zeichnePlay();
+  zeigeLeiste();
+}
+function starteAusSong() {
+  const s = song(); if (!s) return;
+  const pl = herkunft && playlists.find(x => x.id === herkunft);
+  if (pl && pl.songIds.includes(s.id)) starte(pl.songIds, pl.songIds.indexOf(s.id), pl.id);
+  else starte([s.id], 0, null);
+}
+function beendePlay() {
+  if (!play) return;
+  const id = play.ids[play.i];
+  play = null;
+  clearTimeout(leisteTimer);
+  $('#play').classList.add('hidden'); $('#playLeiste').classList.add('hidden'); $('#playFlaeche').innerHTML = '';
+  document.documentElement.style.overflow = '';
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+  } catch (e) {}
+  if (wachLock) { wachLock.release().catch(() => {}); wachLock = null; }
+  if (aktId) { aktId = id; zeige(); }      // aus der Song-Ansicht gestartet: zuletzt gespielten Song zeigen
+}
+async function wachHalten() {
+  try { if ('wakeLock' in navigator) wachLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (play && document.visibilityState === 'visible') wachHalten(); });
+
+/* Layout so wählen, dass der Song ohne Scrollen möglichst groß auf den Bildschirm passt:
+   1 Spalte in mehreren Breiten, bei langen Songs auch 2 Spalten – das größte Ergebnis gewinnt. */
+function zeichnePlay() {
+  if (!play) return;
+  const s = songs.find(x => x.id === play.ids[play.i]);
+  const F = $('#playFlaeche'), M = $('#playMess');
+  const W = F.clientWidth - 16, H = F.clientHeight - 16;
+  const kopf = kopfHTML(s, false);
+  const teile = s.teile.map((p, pi) => teilHTML(s, p, pi, false));
+  let best = null;
+  const messen = (html, breite) => { M.style.width = breite + 'px'; M.innerHTML = html; return { w: Math.max(breite, M.scrollWidth), h: M.scrollHeight }; };
+  const bewerte = (html, breite, spalte) => {
+    const m = messen(html, breite);
+    const sc = Math.min(W / m.w, H / m.h, 3);
+    const punkte = sc * Math.sqrt(spalte / 680);     // Schriftgröße und Rhythmusgröße gemeinsam
+    if (!best || punkte > best.punkte) best = { html, breite, sc, punkte };
+  };
+  for (const b of [520, 620, 720, 840, 980]) {
+    bewerte(kopf + `<div class="play-spalten"><div class="play-spalte" style="width:${b}px">${teile.join('')}</div></div>`, b, b);
+  }
+  if (teile.length > 1) for (const b of [460, 560, 660]) {
+    M.style.width = b + 'px';
+    M.innerHTML = `<div class="play-spalte" style="width:${b}px">${teile.join('')}</div>`;
+    const secs = [...M.querySelectorAll('section.teil')];
+    const hs = secs.map((el, k) => (k + 1 < secs.length ? secs[k + 1].offsetTop : M.scrollHeight) - el.offsetTop);
+    const ges = hs.reduce((a, c) => a + c, 0);
+    let teilung = 1, min = Infinity, acc = 0;
+    for (let j = 1; j < hs.length; j++) { acc += hs[j - 1]; const mx = Math.max(acc, ges - acc); if (mx < min) { min = mx; teilung = j; } }
+    const gap = 28, breite = 2 * b + gap;
+    bewerte(kopf + `<div class="play-spalten"><div class="play-spalte" style="width:${b}px">${teile.slice(0, teilung).join('')}</div>`
+                 + `<div class="play-spalte" style="width:${b}px">${teile.slice(teilung).join('')}</div></div>`, breite, b);
+  }
+  M.innerHTML = '';
+  F.innerHTML = `<div class="blatt play-blatt" style="width:${best.breite}px; zoom:${best.sc.toFixed(4)}">${best.html}</div>`;
+}
+
+function zeigeLeiste() {
+  if (!play) return;
+  const L = $('#playLeiste'); const s = songs.find(x => x.id === play.ids[play.i]);
+  L.innerHTML = `<button class="btn" data-p="ende">‹ Zurück</button>
+    <button class="btn" data-p="vor" ${play.i ? '' : 'disabled'}>◀</button>
+    <span class="titel">${play.ids.length > 1 ? (play.i + 1) + '/' + play.ids.length + ' · ' : ''}${esc(s.titel || 'Ohne Titel')}${play.plId ? ` <small style="font-weight:normal;color:#555">☰ ${esc(plName(play.plId))}</small>` : ''}</span>
+    <button class="btn" data-p="nach" ${play.i < play.ids.length - 1 ? '' : 'disabled'}>▶</button>
+    <button class="btn ${einst.toene ? 'an' : ''}" data-p="toene">♪ Töne</button>`;
+  L.classList.remove('hidden');
+  clearTimeout(leisteTimer); leisteTimer = setTimeout(() => L.classList.add('hidden'), 4000);
+}
+function leisteUmschalten() {
+  const L = $('#playLeiste');
+  if (L.classList.contains('hidden')) zeigeLeiste(); else { L.classList.add('hidden'); clearTimeout(leisteTimer); }
+}
+function playWechsel(d) {
+  if (!play) return;
+  const n = play.i + d;
+  if (n < 0 || n >= play.ids.length) { meldung(play.ids.length < 2 ? 'Nur ein Song' : (d > 0 ? 'Letzter Song der Playlist' : 'Erster Song der Playlist')); return; }
+  play.i = n; zeichnePlay();
+  if (!$('#playLeiste').classList.contains('hidden')) zeigeLeiste();
+  else meldung((play.i + 1) + '/' + play.ids.length + ' · ' + (songs.find(x => x.id === play.ids[play.i]).titel || ''));
+}
+
+$('#playLeiste').addEventListener('click', ev => {
+  ev.stopPropagation();
+  const b = ev.target.closest('[data-p]'); if (!b || b.disabled) return;
+  const a = b.dataset.p;
+  if (a === 'ende') return beendePlay();
+  if (a === 'vor') playWechsel(-1);
+  if (a === 'nach') playWechsel(1);
+  if (a === 'toene') { einst.toene = !einst.toene; einstSpeichern(); zeichnePlay(); }
+  zeigeLeiste();
+});
+$('#play').addEventListener('touchstart', ev => {
+  tStart = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
+}, { passive: true });
+$('#play').addEventListener('touchend', ev => {
+  if (!tStart || ev.target.closest('#playLeiste')) { tStart = null; return; }
+  const t = ev.changedTouches[0], dx = t.clientX - tStart.x, dy = t.clientY - tStart.y; tStart = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { ev.preventDefault(); playWechsel(dx < 0 ? 1 : -1); }
+  else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { ev.preventDefault(); leisteUmschalten(); }
+});
+$('#play').addEventListener('click', ev => { if (!ev.target.closest('#playLeiste')) leisteUmschalten(); });
+
+/* Bluetooth-Pedale senden Pfeiltasten, Bild auf/ab oder Leertaste */
+document.addEventListener('keydown', ev => {
+  if (!play) return;
+  const k = ev.key;
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { ev.preventDefault(); playWechsel(1); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { ev.preventDefault(); playWechsel(-1); }
+  else if (k === 'Escape') beendePlay();
+});
+let groesseTimer = null;
+window.addEventListener('resize', () => { if (play) { clearTimeout(groesseTimer); groesseTimer = setTimeout(zeichnePlay, 150); } });
 
 /* ---------- Offline (Service Worker) ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

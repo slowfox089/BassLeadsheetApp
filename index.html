@@ -71,6 +71,7 @@
   .song-item .st { flex: 1; padding: 8px 4px; cursor: pointer; }
   .song-item .st b { font-size: 17px; }
   .song-item .st small { display: block; color: var(--grau); margin-top: 2px; }
+  .version { text-align: center; color: #999; font-size: 12px; margin: 30px 0 10px; }
   .leer-hinweis { color: var(--grau); padding: 30px 6px; text-align: center; line-height: 1.5; }
 
   /* ===== Blatt ===== */
@@ -231,6 +232,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
+const VERSION = '1.2 · 04.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -539,6 +541,7 @@ function zeichneBibliothek() {
         <button class="btn" data-l="export" data-id="${s.id}" title="Exportieren">⇪</button>
         <button class="btn gefahr" data-l="del" data-id="${s.id}" title="Löschen">🗑</button>
       </div>`; }).join('') : `<div class="leer-hinweis">Noch keine Songs.<br>Lege einen neuen Song an oder importiere ein Leadsheet (.html) bzw. eine Sicherung (.json).</div>`}
+    <div class="version">Bass Leadsheet · Version ${esc(VERSION)}</div>
   </div>`;
   const su = $('#suche');
   if (su) su.addEventListener('input', () => { suche = su.value; const pos = su.selectionStart; zeichneBibliothek(); const n = $('#suche'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -1238,8 +1241,20 @@ let groesseTimer = null;
 window.addEventListener('resize', () => { if (play) { clearTimeout(groesseTimer); groesseTimer = setTimeout(zeichnePlay, 150); } });
 
 /* ---------- Offline (Service Worker) ---------- */
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+/* Updates: Die Seite selbst wird beim Start zuerst online geholt (sw.js).
+   Kommt während der Nutzung eine neue Version, lädt die Bibliothek sie automatisch neu;
+   im Song, im Editor oder im Play-Modus wird nicht unterbrochen. */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const hatteSW = !!navigator.serviceWorker.controller;
+  let neuGeladen = false;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hatteSW || neuGeladen) return;
+    if (!play && !aktId && !document.querySelector('.dlg-hg')) { neuGeladen = true; location.reload(); }
+    else meldung('Neue Version geladen – sie ist beim nächsten Öffnen der Bibliothek aktiv');
+  });
 }
 </script>
 </body>

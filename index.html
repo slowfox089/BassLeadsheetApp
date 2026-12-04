@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Leadsheet">
+<meta name="theme-color" content="#2B4C7E">
+<title>Bass Leadsheet</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  /* ===== Seitenformat: A4, druckfertig ===== */
+  @page { size: A4; margin: 14mm; }
+
+  /* ===== Farben der Song-Teile ===== */
+  :root {
+    --intro:  #E8EEF7;
+    --strophe:#EAF5EA;
+    --refrain:#FCEBD9;
+    --zwisch: #F2F2F2;
+    --bridge: #F3E6F5;
+    --solo:   #FFF6D6;
+    --outro:  #E8EEF7;
+    --rahmen: #999999;
+    --wdh:    #B03A2E;
+    --grau:   #555555;
+    --akzent: #2B4C7E;
+    --auswahl:#1E6FD9;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #fff; }
+  body {
+    font-family: Helvetica, Arial, sans-serif;
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    -webkit-text-size-adjust: 100%;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .hidden { display: none !important; }
+
+  /* ===== Obere Leiste ===== */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top));
+    background: #f7f7f7; border-bottom: 1px solid #ddd;
+  }
+  .topbar .titel { font-weight: bold; font-size: 17px; flex: 1; min-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .btn {
+    min-height: 40px; min-width: 40px; padding: 6px 12px;
+    border: 1px solid #c8c8c8; border-radius: 9px; background: #fff; font-size: 15px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn:active { background: #e6eefb; }
+  .btn.primaer { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+  .btn.an { background: #DCE8FA; border-color: var(--auswahl); color: #0B3F8A; }
+  .btn.gefahr { color: #B03A2E; }
+  .btn:disabled { opacity: .4; }
+
+  /* ===== Song-Liste ===== */
+  .liste { max-width: 760px; margin: 0 auto; padding: 14px; }
+  .liste .aktionen { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .liste input[type=search] { width: 100%; font-size: 16px; padding: 10px; border: 1px solid #ccc; border-radius: 9px; margin-bottom: 10px; }
+  .song-item { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #e3e3e3; padding: 6px 0; }
+  .song-item .st { flex: 1; padding: 8px 4px; cursor: pointer; }
+  .song-item .st b { font-size: 17px; }
+  .song-item .st small { display: block; color: var(--grau); margin-top: 2px; }
+  .leer-hinweis { color: var(--grau); padding: 30px 6px; text-align: center; line-height: 1.5; }
+
+  /* ===== Blatt ===== */
+  .blatt { max-width: 182mm; margin: 0 auto; padding: 10mm 4mm; }
+  .blatt > header {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+    border-bottom: 1px solid #000; padding-bottom: 6px; margin-bottom: 14px;
+  }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  .untertitel { font-size: 10.5pt; }
+  .eckdaten { text-align: right; }
+  .eckdaten b { font-size: 10.5pt; }
+  .eckdaten small { display: block; font-size: 8.5pt; margin-top: 4px; }
+
+  .teil { display: flex; margin-bottom: 7px; break-inside: avoid; page-break-inside: avoid; }
+  .name { width: 100px; flex: none; margin-right: 6px; font-weight: bold; font-size: 9pt; padding-top: 5px; }
+  .name em { display: block; font-weight: normal; font-size: 7.5pt; color: var(--grau); margin-top: 3px; line-height: 1.2; }
+  .name em.rot { color: #B03A2E; }
+  .raster { flex: 1; min-width: 0; }
+
+  .zeile { display: flex; border-left: 2px solid #000; border-right: 2px solid #000; position: relative; }
+  .takt {
+    flex: 1; width: 25%; min-width: 0;
+    border: 1px solid var(--rahmen); margin: 0 0 -1px -1px;
+    background: var(--farbe);
+  }
+  .akkord { height: 18px; line-height: 18px; text-align: center; font-weight: bold; font-size: 13pt; white-space: nowrap; overflow: hidden; }
+  .rhythmus { border-top: 1px dashed var(--rahmen); background: #fff; }
+  .rsvg { display: block; width: 100%; height: auto; }
+  .takt.leer, .takt.fueller { background: none; border-color: transparent; }
+  .takt.leer { min-height: 44px; }
+  .takt.ueber { outline: 2px solid #B03A2E; outline-offset: -2px; }
+
+  /* Wiederholungszeichen */
+  .wdh-klammer .zeile:first-child::before,
+  .wdh-klammer .zeile:last-child::after {
+    content: ":"; position: absolute; top: 0; line-height: 18px;
+    font-weight: bold; font-size: 14pt; z-index: 1;
+  }
+  .wdh-klammer .zeile::before { left: 4px; }
+  .wdh-klammer .zeile::after  { right: 4px; }
+  .wdh { width: 32px; flex: none; margin-left: 6px; padding-top: 2px; font-weight: bold; font-size: 13pt; color: var(--wdh); }
+
+  .intro   { --farbe: var(--intro); }
+  .strophe { --farbe: var(--strophe); }
+  .refrain { --farbe: var(--refrain); }
+  .zwisch  { --farbe: var(--zwisch); }
+  .bridge  { --farbe: var(--bridge); }
+  .solo    { --farbe: var(--solo); }
+  .outro   { --farbe: var(--outro); }
+  .fortsetzung { margin-top: -6px; }
+
+  .blatt > footer { border-top: 1px solid #000; margin-top: 6px; padding-top: 8px; font-size: 9pt; }
+  .blatt > footer p { margin: 0 0 5px; }
+
+  /* ===== Bearbeiten-Modus ===== */
+  .bearbeiten .takt:not(.fueller) { cursor: pointer; }
+  .bearbeiten .takt.leer { border: 1px dashed #bbb; }
+  .bearbeiten .takt.leer::after { content: "Platzhalter"; display: block; text-align: center; font-size: 8pt; color: #aaa; padding: 12px 0; }
+  .takt.gewaehlt { outline: 3px solid var(--auswahl); outline-offset: -2px; position: relative; z-index: 2; }
+  .teil-werkzeug { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+  .teil-werkzeug .btn { min-height: 32px; min-width: 32px; padding: 2px 6px; font-size: 13px; border-radius: 7px; }
+  .takt-plus { display: flex; gap: 6px; margin: 4px 0 2px; }
+  .takt-plus .btn { min-height: 32px; font-size: 13px; padding: 2px 10px; }
+  .teil-plus { margin: 14px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+  .bearbeiten .name { width: 112px; }
+  .klickbar { cursor: pointer; }
+  .bearbeiten .blatt > header { cursor: pointer; }
+
+  /* ===== Takt-Editor (unten) ===== */
+  .editor {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: #fbfbfb; border-top: 2px solid var(--akzent);
+    box-shadow: 0 -6px 20px rgba(0,0,0,.12);
+    max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 8px 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .ed-kopf { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .ed-kopf .ed-titel { flex: 1; font-weight: bold; text-align: center; font-size: 15px; }
+  .ed-zeile { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .ed-zeile > .lbl { width: 74px; flex: none; font-size: 12px; color: var(--grau); }
+  .ed-zeile input[type=text] { font-size: 18px; padding: 6px 8px; width: 140px; border: 1px solid #bbb; border-radius: 8px; font-weight: bold; }
+  .chip { min-height: 36px; padding: 4px 10px; border: 1px solid #ccc; border-radius: 18px; background: #fff; font-weight: bold; font-size: 14px; }
+  .ed-vorschau { background: #fff; border: 1px solid var(--rahmen); border-radius: 6px; max-width: 760px; margin: 4px auto; }
+  .ed-vorschau .rsvg { touch-action: manipulation; }
+  .ed-status { text-align: center; font-size: 13px; margin: 2px 0 4px; }
+  .ed-status.ok { color: #2E7D32; } .ed-status.frei { color: var(--grau); } .ed-status.zuviel { color: #B03A2E; font-weight: bold; }
+  .seg { display: inline-flex; border: 1px solid var(--akzent); border-radius: 9px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 6px 10px; min-height: 36px; font-size: 13px; }
+  .seg button.an { background: var(--akzent); color: #fff; }
+  .wert { min-width: 46px; min-height: 50px; padding: 2px; }
+  .wert svg { width: 22px; height: 36px; }
+  .ton { min-width: 44px; font-weight: bold; font-size: 16px; }
+  .rsvg .hit { fill: transparent; }
+  .rsvg .selr { fill: rgba(30,111,217,.18); }
+
+  /* ===== Dialog ===== */
+  .dlg-hg { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 50; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 30px 10px; }
+  .dlg { background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 460px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 12px; }
+  .dlg label { display: block; font-size: 13px; color: var(--grau); margin: 10px 0 3px; }
+  .dlg input[type=text], .dlg input[type=number], .dlg select, .dlg textarea { width: 100%; font-size: 16px; padding: 8px; border: 1px solid #bbb; border-radius: 8px; font-family: inherit; }
+  .dlg textarea { min-height: 70px; }
+  .dlg .cb { display: flex; align-items: center; gap: 8px; color: #000; font-size: 15px; }
+  .dlg .cb input { width: 22px; height: 22px; }
+  .dlg .knoepfe { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .dlg .zwei { display: flex; gap: 8px; } .dlg .zwei > div { flex: 1; }
+
+  .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 60; font-size: 14px; }
+
+  /* ===== Druck ===== */
+  @media print {
+    .no-print, .topbar, .editor, .teil-werkzeug, .takt-plus, .teil-plus, .toast, .dlg-hg { display: none !important; }
+    .blatt { padding: 0; max-width: none; }
+    .takt.gewaehlt { outline: none; }
+    .bearbeiten .takt.leer { border-color: transparent; }
+    .bearbeiten .takt.leer::after { content: none; }
+    .bearbeiten .name { width: 100px; }
+    body.mit-editor { padding-bottom: 0 !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar" id="topbar"></div>
+<main id="ansicht"></main>
+<div class="editor hidden" id="editor"></div>
+<input type="file" id="datei" class="hidden" accept=".json,.html,.htm,application/json,text/html" multiple>
+
+<script>
+'use strict';
+/* =====================================================================
+   Bass Leadsheet – Akkorde, Ablauf und Rhythmus pro Takt
+   Daten liegen lokal im Browser (localStorage). Sicherung per Export.
+   ===================================================================== */
+
+const SPEICHER = 'bla.songs.v1';
+const EINST = 'bla.einst.v1';
+const TPW = 192;                    // Ticks pro ganzer Note
+const PRO_ZEILE = 4;                // Takte pro Zeile
+
+const TEILTYPEN = [
+  ['intro','Intro'], ['strophe','Strophe'], ['refrain','Refrain'], ['zwisch','Zwischenteil'],
+  ['bridge','Bridge'], ['solo','Solo'], ['outro','Outro / Schluss']
+];
+const WERTE = [1, 2, 4, 8, 16];
+const WERTNAME = {1:'Ganze', 2:'Halbe', 4:'Viertel', 8:'Achtel', 16:'Sechzehntel'};
+
+/* ---------- Zustand ---------- */
+let songs = laden();
+let einst = Object.assign({ toene: true }, ladeJSON(EINST, {}));
+let aktId = null;         // geöffneter Song
+let bearbeiten = false;
+let auswahl = null;       // {pi, bi, ei}
+let edModus = 'neu';      // 'neu' = Note einfügen, 'aendern' = Auswahl ändern
+let zwischenablage = null;
+let undo = [];
+
+function ladeJSON(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function laden() { const d = ladeJSON(SPEICHER, []); return Array.isArray(d) ? d : []; }
+function speichern() {
+  try { localStorage.setItem(SPEICHER, JSON.stringify(songs)); }
+  catch (e) { meldung('Speichern fehlgeschlagen – bitte exportieren!'); }
+}
+function einstSpeichern() { try { localStorage.setItem(EINST, JSON.stringify(einst)); } catch (e) {} }
+if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function kopie(o) { return JSON.parse(JSON.stringify(o)); }
+function song() { return songs.find(s => s.id === aktId) || null; }
+function $(s, r) { return (r || document).querySelector(s); }
+
+function meldung(t) {
+  const d = document.createElement('div'); d.className = 'toast'; d.textContent = t;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 2200);
+}
+
+/* ---------- Änderungen mit Rückgängig ---------- */
+function merken() {
+  const s = song(); if (!s) return;
+  undo.push(JSON.stringify(s)); if (undo.length > 80) undo.shift();
+}
+function aendern(fn, opt) {
+  merken(); fn(); song().geaendert = Date.now(); speichern();
+  zeichneBlatt(); if (auswahl && !(opt && opt.ohneEditor)) zeichneEditor();
+  zeichneLeiste();
+}
+function rueckgaengig() {
+  if (!undo.length) return;
+  const alt = JSON.parse(undo.pop());
+  const i = songs.findIndex(s => s.id === alt.id); if (i < 0) return;
+  songs[i] = alt; speichern();
+  if (auswahl) {
+    const p = alt.teile[auswahl.pi];
+    if (!p || !p.takte[auswahl.bi]) schliesseEditor();
+    else { const n = (p.takte[auswahl.bi].events || []).length; if (auswahl.ei != null && auswahl.ei >= n) auswahl.ei = n ? n - 1 : null; }
+  }
+  zeichneBlatt(); if (auswahl) zeichneEditor(); zeichneLeiste();
+}
+
+/* ---------- Musik-Hilfen ---------- */
+function evTicks(e) { let t = TPW / e.dur; if (e.dot) t *= 1.5; if (e.triplet) t = t * 2 / 3; return t; }
+function taktKap(s) { return (s.taktZ || 4) * TPW / (s.taktN || 4); }
+function schlagTicks(s) {
+  const n = s.taktN || 4, z = s.taktZ || 4;
+  if (n === 8 && z % 3 === 0) return 72;        // 6/8, 9/8, 12/8: punktierte Viertel
+  return TPW / n;
+}
+function anordnung(takt, s) {
+  const ev = takt.events || []; const starts = [], ticks = []; let t = 0;
+  ev.forEach(e => { starts.push(t); const k = evTicks(e); ticks.push(k); t += k; });
+  return { ev, starts, ticks, summe: t, kap: taktKap(s) };
+}
+function triolenGruppen(ev, ticks) {
+  const gr = []; let g = null;
+  ev.forEach((e, i) => {
+    if (!e.triplet) { g = null; return; }
+    if (!g || g.voll) { g = { idx: [], acc: 0, ziel: (TPW / e.dur) * 2, voll: false }; gr.push(g); }
+    g.idx.push(i); g.acc += ticks[i]; if (g.acc >= g.ziel - 0.01) g.voll = true;
+  });
+  return gr;
+}
+function grundton(akkord, anteil) {
+  const teile = String(akkord || '').trim().split(/\s+/).filter(Boolean);
+  if (!teile.length) return '';
+  const a = teile[Math.min(teile.length - 1, Math.floor(anteil * teile.length))];
+  const m = a.match(/^([A-H])([#b]?)/); if (!m) return '';
+  return (m[1] === 'H' ? 'B' : m[1]) + m[2];
+}
+function schlaegeText(t, s) {
+  const b = Math.round(t / schlagTicks(s) * 100) / 100;
+  return String(b).replace('.', ',') + (b === 1 ? ' Schlag' : ' Schläge');
+}
+
+/* ---------- Rhythmus-Grafik ---------- */
+const G = { W: 120, H: 40, links: 6, rechts: 4, tonY: 7, hals: 13, y: 30, rx: 3, ry: 2.2 };
+
+function kopfSVG(x, y, hohl) {
+  return `<ellipse cx="${x}" cy="${y}" rx="${G.rx}" ry="${G.ry}" transform="rotate(-20 ${x} ${y})" ${hohl ? 'fill="#fff" stroke="#000" stroke-width="1"' : 'fill="#000"'}/>`;
+}
+function halsSVG(sx, y, oben) { return `<line x1="${sx}" y1="${y - 0.5}" x2="${sx}" y2="${oben}" stroke="#000" stroke-width="0.9"/>`; }
+function faehnchenSVG(sx, oben, n) {
+  let p = '';
+  for (let k = 0; k < n; k++) { const t = oben + k * 3.6; p += `<path d="M${sx} ${t} q0.6 3 3.6 4.6 q1.6 1.3 0.4 4.6 q0.2 -2.6 -4 -5.6 z" fill="#000"/>`; }
+  return p;
+}
+function pauseSVG(x, y, dur) {
+  if (dur === 1) return `<rect x="${x - 3}" y="${y}" width="6" height="2.4" fill="#000"/>`;
+  if (dur === 2) return `<rect x="${x - 3}" y="${y - 2.4}" width="6" height="2.4" fill="#000"/>`;
+  if (dur === 4) return `<path d="M${x - 1.4} ${y - 11} L${x + 1.8} ${y - 7.2} L${x - 1.2} ${y - 3.8} L${x + 1.8} ${y - 0.4} C${x - 1} ${y - 1.6} ${x - 2.4} ${y + 0.8} ${x - 0.2} ${y + 3.4}" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>`;
+  let p = ''; const n = dur === 8 ? 1 : 2;
+  for (let k = 0; k < n; k++) {
+    const t = y - 7 + k * 3.6, dx = -k * 0.8;
+    p += `<circle cx="${x - 2 + dx}" cy="${t}" r="1.25" fill="#000"/><path d="M${x - 2.8 + dx} ${t + 0.2} Q${x + dx} ${t + 1.6} ${x + 2.4 + dx} ${t - 1.2}" fill="none" stroke="#000" stroke-width="0.9"/>`;
+  }
+  p += `<line x1="${x + 2.4}" y1="${y - 8.2}" x2="${x - 0.6 - (n - 1) * 0.8}" y2="${y + 1 + (n - 1) * 1.5}" stroke="#000" stroke-width="0.9"/>`;
+  return p;
+}
+
+function rhythmusSVG(takt, s, o) {
+  o = o || {};
+  const A = anordnung(takt, s), ev = A.ev;
+  const span = Math.max(A.kap, A.summe);
+  const nutz = G.W - G.links - G.rechts, y = G.y;
+  const x0 = i => G.links + A.starts[i] / span * nutz;
+  const x1 = i => G.links + (A.starts[i] + A.ticks[i]) / span * nutz;
+  const xs = ev.map((e, i) => x0(i) + G.rx);
+  const sx = i => xs[i] + G.rx - 0.45;
+  let h = '';
+
+  // Hintergrund: Auswahl, Bezugslinie, Schlagmarken
+  if (o.sel != null && ev[o.sel]) h += `<rect class="selr" x="${x0(o.sel)}" y="0" width="${Math.max(3, x1(o.sel) - x0(o.sel))}" height="${G.H}"/>`;
+  h += `<line x1="0" x2="${G.W}" y1="${y}" y2="${y}" stroke="#d6d6d6" stroke-width="0.6"/>`;
+  const sb = schlagTicks(s);
+  for (let t = 0; t < A.kap - 0.01; t += sb) {
+    const bx = G.links + t / span * nutz + G.rx;
+    h += `<line x1="${bx}" x2="${bx}" y1="${G.H - 2.2}" y2="${G.H}" stroke="#c4c4c4" stroke-width="0.6"/>`;
+  }
+
+  // Balkengruppen: Achtel/Sechzehntel innerhalb eines Schlags
+  const gruppen = []; let g = [];
+  ev.forEach((e, i) => {
+    const balkbar = !e.rest && e.dur >= 8;
+    const b = Math.floor(A.starts[i] / sb + 1e-6);
+    const be = Math.floor((A.starts[i] + A.ticks[i] - 1e-6) / sb);
+    const tg = e.triplet ? 't' : 'n';
+    if (balkbar && b === be) {
+      if (g.length && g.b === b && g.tg === tg) g.push(i);
+      else { if (g.length) gruppen.push(g); g = [i]; g.b = b; g.tg = tg; }
+    } else { if (g.length) gruppen.push(g); g = []; }
+  });
+  if (g.length) gruppen.push(g);
+  const inBalken = new Set();
+  gruppen.filter(gr => gr.length > 1).forEach(gr => {
+    gr.forEach(i => inBalken.add(i));
+    const a = sx(gr[0]), z = sx(gr[gr.length - 1]);
+    h += `<rect x="${a - 0.45}" y="${G.hals}" width="${z - a + 0.9}" height="2.2" fill="#000"/>`;
+    gr.forEach((i, k) => {
+      if (ev[i].dur < 16) return;
+      const naechster = gr[k + 1] != null && ev[gr[k + 1]].dur >= 16;
+      const vorher = k > 0 && ev[gr[k - 1]].dur >= 16;
+      if (naechster) h += `<rect x="${sx(i) - 0.45}" y="${G.hals + 3.6}" width="${sx(gr[k + 1]) - sx(i) + 0.9}" height="2.2" fill="#000"/>`;
+      else if (!vorher) {
+        const l = 4.5, links = gr[k + 1] == null;
+        h += `<rect x="${links ? sx(i) - l : sx(i) - 0.45}" y="${G.hals + 3.6}" width="${l + 0.45}" height="2.2" fill="#000"/>`;
+      }
+    });
+  });
+
+  // Haltebogen vom Vortakt
+  if (o.bogenRein && ev.length && !ev[0].rest) {
+    h += `<path d="M0 ${y + 3} Q${xs[0] / 2} ${y + 7.5} ${xs[0] - 1} ${y + 3}" fill="none" stroke="#000" stroke-width="0.9"/>`;
+  }
+
+  // Noten & Pausen
+  ev.forEach((e, i) => {
+    const x = xs[i];
+    if (e.rest) {
+      h += pauseSVG(x, y, e.dur);
+      if (e.dot) h += `<circle cx="${x + 3.8}" cy="${y - 3}" r="0.9" fill="#000"/>`;
+    } else {
+      h += kopfSVG(x, y, e.dur <= 2);
+      if (e.dur >= 2) h += halsSVG(sx(i), y, G.hals);
+      if (e.dur >= 8 && !inBalken.has(i)) h += faehnchenSVG(sx(i), G.hals, e.dur === 16 ? 2 : 1);
+      if (e.dot) h += `<circle cx="${x + G.rx + 2.3}" cy="${y - 1}" r="0.9" fill="#000"/>`;
+      if (e.tie) {
+        const z = i + 1 < ev.length ? xs[i + 1] - 1 : G.W;
+        h += `<path d="M${x + 1} ${y + 3} Q${(x + z) / 2} ${y + 7.5} ${z} ${y + 3}" fill="none" stroke="#000" stroke-width="0.9"/>`;
+      }
+      if (o.toene && e.note) h += `<text x="${x}" y="${G.tonY}" text-anchor="middle" font-size="6.6" font-weight="bold" font-family="Helvetica, Arial, sans-serif">${esc(e.note)}</text>`;
+    }
+  });
+
+  // Triolen
+  triolenGruppen(ev, A.ticks).forEach(tg => {
+    const a = xs[tg.idx[0]], z = xs[tg.idx[tg.idx.length - 1]] + G.rx;
+    const m = (a + z) / 2;
+    const ganzBalken = tg.idx.every(i => inBalken.has(i));
+    if (!ganzBalken) h += `<path d="M${a - 2} ${G.hals - 0.5} v-2 H${m - 2.5} M${m + 2.5} ${G.hals - 2.5} H${z + 1} v2" fill="none" stroke="#000" stroke-width="0.6"/>`;
+    h += `<text x="${m}" y="${G.hals - 1.2}" text-anchor="middle" font-size="5.4" font-style="italic" font-weight="bold" font-family="Helvetica, Arial, sans-serif">3</text>`;
+  });
+
+  // Tippflächen (Editor)
+  if (o.tippen) ev.forEach((e, i) => {
+    const a = x0(i), b = i + 1 < ev.length ? x0(i + 1) : Math.max(x1(i), a + 6);
+    h += `<rect class="hit" data-ei="${i}" x="${a}" y="0" width="${b - a}" height="${G.H}"/>`;
+  });
+
+  return `<svg class="rsvg" viewBox="0 0 ${G.W} ${G.H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${h}</svg>`;
+}
+
+function wertIcon(dur, pause) {
+  const x = 8, y = 27, oben = 6; let h = '';
+  if (pause) h = pauseSVG(x + 1, y - 2, dur);
+  else {
+    h = kopfSVG(x, y, dur <= 2);
+    if (dur >= 2) h += halsSVG(x + G.rx - 0.45, y, oben);
+    if (dur >= 8) h += faehnchenSVG(x + G.rx - 0.45, oben, dur === 16 ? 2 : 1);
+  }
+  return `<svg viewBox="0 0 18 34" xmlns="http://www.w3.org/2000/svg">${h}</svg>`;
+}
+
+/* ---------- Obere Leiste ---------- */
+function zeichneLeiste() {
+  const s = song(); const L = $('#topbar');
+  if (!s) {
+    L.innerHTML = `<span class="titel">🎸 Bass Leadsheet</span>`;
+    return;
+  }
+  L.innerHTML = `
+    <button class="btn" data-a="liste">‹ Songs</button>
+    <span class="titel">${esc(s.titel || 'Ohne Titel')}</span>
+    <button class="btn ${einst.toene ? 'an' : ''}" data-a="toene" title="Töne über dem Rhythmus anzeigen">♪ Töne</button>
+    ${bearbeiten ? `<button class="btn" data-a="undo" ${undo.length ? '' : 'disabled'}>↶</button>
+                   <button class="btn" data-a="songdaten">Song-Daten</button>` : `<button class="btn" data-a="drucken">Drucken</button>`}
+    <button class="btn ${bearbeiten ? 'primaer' : ''}" data-a="bearbeiten">${bearbeiten ? 'Fertig' : '✎ Bearbeiten'}</button>`;
+}
+$('#topbar').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'liste') { schliesseEditor(); aktId = null; bearbeiten = false; undo = []; zeige(); }
+  else if (a === 'toene') { einst.toene = !einst.toene; einstSpeichern(); zeichneLeiste(); zeichneBlatt(); }
+  else if (a === 'bearbeiten') { bearbeiten = !bearbeiten; if (!bearbeiten) schliesseEditor(); zeichneLeiste(); zeichneBlatt(); }
+  else if (a === 'undo') rueckgaengig();
+  else if (a === 'songdaten') songDatenDialog();
+  else if (a === 'drucken') window.print();
+});
+
+/* ---------- Song-Liste ---------- */
+let suche = '';
+function zeichneListe() {
+  const M = $('#ansicht');
+  const liste = songs.slice().sort((a, b) => (a.titel || '').localeCompare(b.titel || '', 'de'))
+    .filter(s => !suche || ((s.titel || '') + ' ' + (s.interpret || '')).toLowerCase().includes(suche.toLowerCase()));
+  M.innerHTML = `<div class="liste">
+    <div class="aktionen">
+      <button class="btn primaer" data-l="neu">＋ Neuer Song</button>
+      <button class="btn" data-l="import">Importieren</button>
+      <button class="btn" data-l="exportalle" ${songs.length ? '' : 'disabled'}>Alle exportieren</button>
+    </div>
+    ${songs.length > 5 ? `<input type="search" id="suche" placeholder="Suchen …" value="${esc(suche)}">` : ''}
+    ${songs.length ? liste.map(s => `
+      <div class="song-item">
+        <div class="st" data-l="oeffnen" data-id="${s.id}"><b>${esc(s.titel || 'Ohne Titel')}</b>
+          <small>${esc([s.interpret, s.tonart, (s.taktZ || 4) + '/' + (s.taktN || 4)].filter(Boolean).join(' · '))}</small></div>
+        <button class="btn" data-l="dup" data-id="${s.id}" title="Duplizieren">⧉</button>
+        <button class="btn" data-l="export" data-id="${s.id}" title="Exportieren">⇪</button>
+        <button class="btn gefahr" data-l="del" data-id="${s.id}" title="Löschen">🗑</button>
+      </div>`).join('') : `<div class="leer-hinweis">Noch keine Songs.<br>Lege einen neuen Song an oder importiere ein Leadsheet (.html) bzw. eine Sicherung (.json).</div>`}
+  </div>`;
+  const su = $('#suche');
+  if (su) su.addEventListener('input', () => { suche = su.value; const pos = su.selectionStart; zeichneListe(); const n = $('#suche'); n.focus(); n.setSelectionRange(pos, pos); });
+}
+$('#ansicht').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-l]'); if (!b) return;
+  const a = b.dataset.l, id = b.dataset.id;
+  if (a === 'neu') neuerSong();
+  else if (a === 'import') $('#datei').click();
+  else if (a === 'exportalle') exportieren(songs, 'BassLeadsheet_Sicherung_' + new Date().toISOString().slice(0, 10) + '.json');
+  else if (a === 'oeffnen') { aktId = id; bearbeiten = false; undo = []; zeige(); }
+  else if (a === 'dup') {
+    const s = kopie(songs.find(x => x.id === id)); s.id = uid(); s.titel = (s.titel || '') + ' (Kopie)';
+    songs.push(s); speichern(); zeichneListe();
+  }
+  else if (a === 'export') { const s = songs.find(x => x.id === id); exportieren([s], dateiname(s.titel) + '.json'); }
+  else if (a === 'del') {
+    const s = songs.find(x => x.id === id);
+    if (confirm(`„${s.titel || 'Ohne Titel'}“ wirklich löschen?`)) { songs = songs.filter(x => x.id !== id); speichern(); zeichneListe(); }
+  }
+});
+
+/* ---------- Blatt ---------- */
+function zeichneBlatt() {
+  const s = song(); if (!s) return;
+  const M = $('#ansicht');
+  const scrollY = window.scrollY;
+  let h = `<div class="blatt ${bearbeiten ? 'bearbeiten' : ''}">`;
+  h += `<header ${bearbeiten ? 'data-b="songdaten"' : ''}>
+      <div><h1>${esc(s.titel || 'Ohne Titel')}</h1>
+      <div class="untertitel">${esc([s.interpret, s.untertitel].filter(Boolean).join(' · '))}</div></div>
+      <div class="eckdaten"><b>${esc([s.tonart ? 'Tonart: ' + s.tonart : '', (s.taktZ || 4) + '/' + (s.taktN || 4), s.bpm ? 'ca. ' + s.bpm + ' BPM' : ''].filter(Boolean).join('  |  '))}</b>
+      <small>1 Kästchen = 1 Takt</small></div></header>`;
+
+  s.teile.forEach((p, pi) => {
+    h += `<section class="teil ${p.typ} ${p.klammer ? 'wdh-klammer' : ''} ${p.fortsetzung ? 'fortsetzung' : ''}">
+      <div class="name">${esc(p.name)}${p.hinweis ? `<em class="${p.hinweisRot ? 'rot' : ''}">${esc(p.hinweis)}</em>` : ''}
+      ${bearbeiten ? `<div class="teil-werkzeug">
+          <button class="btn" data-b="teil" data-pi="${pi}" title="Teil bearbeiten">✎</button>
+          <button class="btn" data-b="hoch" data-pi="${pi}" ${pi ? '' : 'disabled'} title="nach oben">↑</button>
+          <button class="btn" data-b="runter" data-pi="${pi}" ${pi < s.teile.length - 1 ? '' : 'disabled'} title="nach unten">↓</button>
+          <button class="btn" data-b="teildup" data-pi="${pi}" title="Teil duplizieren">⧉</button>
+          <button class="btn gefahr" data-b="teildel" data-pi="${pi}" title="Teil löschen">✕</button>
+        </div>` : ''}
+      </div><div class="raster">`;
+    for (let r = 0; r < Math.max(1, Math.ceil(p.takte.length / PRO_ZEILE)); r++) {
+      h += `<div class="zeile">`;
+      for (let k = 0; k < PRO_ZEILE; k++) {
+        const bi = r * PRO_ZEILE + k, t = p.takte[bi];
+        if (!t) { h += `<div class="takt fueller"></div>`; continue; }
+        const gew = auswahl && auswahl.pi === pi && auswahl.bi === bi ? ' gewaehlt' : '';
+        if (t.leer) { h += `<div class="takt leer${gew}" data-pi="${pi}" data-bi="${bi}"></div>`; continue; }
+        const A = anordnung(t, s);
+        const vor = p.takte[bi - 1];
+        const rein = !!(vor && !vor.leer && vor.events && vor.events.length && vor.events[vor.events.length - 1].tie);
+        h += `<div class="takt${gew}${A.summe > A.kap + 0.01 ? ' ueber' : ''}" data-pi="${pi}" data-bi="${bi}">
+          <div class="akkord">${esc(t.akkord) || '&nbsp;'}</div>
+          <div class="rhythmus">${rhythmusSVG(t, s, { toene: einst.toene, bogenRein: rein })}</div></div>`;
+      }
+      h += `</div>`;
+    }
+    if (bearbeiten) h += `<div class="takt-plus"><button class="btn" data-b="taktplus" data-pi="${pi}">＋ Takt</button><button class="btn" data-b="zeileplus" data-pi="${pi}">＋ 4 Takte</button></div>`;
+    h += `</div><div class="wdh">${esc(p.wdh || '')}</div></section>`;
+  });
+
+  if (bearbeiten) h += `<div class="teil-plus"><button class="btn primaer" data-b="teilneu">＋ Teil hinzufügen</button>
+      <button class="btn" data-b="fusszeile">Fußzeile bearbeiten</button></div>`;
+  if (s.fusszeile && s.fusszeile.trim()) h += `<footer>${s.fusszeile.split('\n').filter(z => z.trim()).map(z => `<p>${esc(z)}</p>`).join('')}</footer>`;
+  h += `</div>`;
+  M.innerHTML = h;
+  window.scrollTo(0, scrollY);
+}
+
+$('#ansicht').addEventListener('click', ev => {
+  if (!song()) return;
+  const b = ev.target.closest('[data-b]');
+  if (b) { blattAktion(b.dataset.b, +b.dataset.pi); return; }
+  if (!bearbeiten) return;
+  const t = ev.target.closest('.takt[data-bi]');
+  if (t) oeffneEditor(+t.dataset.pi, +t.dataset.bi);
+});
+
+function neuerTakt(akkord) { return { akkord: akkord || '', events: [] }; }
+
+function blattAktion(a, pi) {
+  const s = song();
+  if (a === 'songdaten') return songDatenDialog();
+  if (a === 'teil') return teilDialog(pi);
+  if (a === 'teilneu') return teilDialog(null);
+  if (a === 'fusszeile') return formular('Fußzeile', [{ k: 'fusszeile', l: 'Text (jede Zeile ein Absatz)', t: 'textarea', v: s.fusszeile || '' }],
+    w => aendern(() => { s.fusszeile = w.fusszeile; }));
+  if (a === 'hoch' || a === 'runter') {
+    const z = a === 'hoch' ? pi - 1 : pi + 1;
+    schliesseEditor();
+    return aendern(() => { const t = s.teile.splice(pi, 1)[0]; s.teile.splice(z, 0, t); });
+  }
+  if (a === 'teildup') { schliesseEditor(); return aendern(() => { const t = kopie(s.teile[pi]); t.id = uid(); s.teile.splice(pi + 1, 0, t); }); }
+  if (a === 'teildel') {
+    if (!confirm(`Teil „${s.teile[pi].name}“ löschen?`)) return;
+    schliesseEditor(); return aendern(() => s.teile.splice(pi, 1));
+  }
+  if (a === 'taktplus') return aendern(() => s.teile[pi].takte.push(neuerTakt()));
+  if (a === 'zeileplus') return aendern(() => { for (let i = 0; i < 4; i++) s.teile[pi].takte.push(neuerTakt()); });
+}
+
+/* ---------- Takt-Editor ---------- */
+function aktTakt() { const s = song(); return auswahl && s.teile[auswahl.pi] && s.teile[auswahl.pi].takte[auswahl.bi]; }
+function oeffneEditor(pi, bi) {
+  auswahl = { pi, bi, ei: null };
+  const t = aktTakt(); if (t && t.events && t.events.length) auswahl.ei = t.events.length - 1;
+  $('#editor').classList.remove('hidden');
+  zeichneEditor(); zeichneBlatt();
+  requestAnimationFrame(() => {
+    document.body.style.paddingBottom = $('#editor').offsetHeight + 20 + 'px';
+    document.body.classList.add('mit-editor');
+    const el = document.querySelector('.takt.gewaehlt');
+    if (el) {
+      const r = el.getBoundingClientRect(), frei = window.innerHeight - $('#editor').offsetHeight;
+      if (r.bottom > frei - 10 || r.top < 60) window.scrollBy(0, r.top - Math.max(70, frei / 2 - r.height));
+    }
+  });
+}
+function schliesseEditor() {
+  auswahl = null; $('#editor').classList.add('hidden');
+  document.body.style.paddingBottom = ''; document.body.classList.remove('mit-editor');
+  if (song()) zeichneBlatt();
+}
+function alleTakte() { const r = []; song().teile.forEach((p, pi) => p.takte.forEach((t, bi) => r.push([pi, bi]))); return r; }
+
+function zeichneEditor() {
+  const s = song(), t = aktTakt(); if (!t) return schliesseEditor();
+  const p = s.teile[auswahl.pi];
+  const A = anordnung(t, s);
+  const ev = t.events || (t.events = []);
+  if (auswahl.ei != null && auswahl.ei >= ev.length) auswahl.ei = ev.length ? ev.length - 1 : null;
+  const e = auswahl.ei != null ? ev[auswahl.ei] : null;
+  let status, kl;
+  if (t.leer) { status = 'Platzhalter-Takt (leeres Kästchen)'; kl = 'frei'; }
+  else if (Math.abs(A.summe - A.kap) < 0.01) { status = 'Takt voll ✓'; kl = 'ok'; }
+  else if (A.summe < A.kap) { status = 'noch ' + schlaegeText(A.kap - A.summe, s) + ' frei'; kl = 'frei'; }
+  else { status = 'zu lang um ' + schlaegeText(A.summe - A.kap, s); kl = 'zuviel'; }
+  const akkorde = [...new Set(s.teile.flatMap(x => x.takte.map(y => (y.akkord || '').trim())).filter(Boolean))].slice(0, 14);
+  const vor = p.takte[auswahl.bi - 1];
+  const rein = !!(vor && vor.events && vor.events.length && vor.events[vor.events.length - 1].tie);
+  const alle = alleTakte(), pos = alle.findIndex(x => x[0] === auswahl.pi && x[1] === auswahl.bi);
+
+  const E = $('#editor');
+  const fokus = document.activeElement && document.activeElement.id === 'edAkkord';
+  E.innerHTML = `
+    <div class="ed-kopf">
+      <button class="btn" data-e="vor" ${pos > 0 ? '' : 'disabled'}>◀</button>
+      <button class="btn" data-e="undo" ${undo.length ? '' : 'disabled'}>↶</button>
+      <span class="ed-titel">${esc(p.name)} · Takt ${auswahl.bi + 1}</span>
+      <button class="btn" data-e="nach" ${pos < alle.length - 1 ? '' : 'disabled'}>▶</button>
+      <button class="btn primaer" data-e="zu">Fertig</button>
+    </div>
+    <div class="ed-zeile"><span class="lbl">Akkord</span>
+      <input type="text" id="edAkkord" value="${esc(t.akkord || '')}" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      ${akkorde.map(a => `<button class="chip" data-e="chip" data-v="${esc(a)}">${esc(a)}</button>`).join('')}
+    </div>
+    <div class="ed-vorschau" id="edVorschau">${rhythmusSVG(t, s, { toene: true, sel: auswahl.ei, tippen: true, bogenRein: rein })}</div>
+    <div class="ed-status ${kl}">${status}${e ? ` · ausgewählt: ${e.rest ? 'Pause' : 'Note'} ${WERTNAME[e.dur]}${e.dot ? ' punktiert' : ''}${e.triplet ? ' (Triole)' : ''}${e.note ? ' – ' + esc(e.note) : ''}` : ''}</div>
+
+    <div class="ed-zeile"><span class="lbl">Notenwert</span>
+      <span class="seg"><button data-e="modus" data-v="neu" class="${edModus === 'neu' ? 'an' : ''}">Einfügen</button><button data-e="modus" data-v="aendern" class="${edModus === 'aendern' ? 'an' : ''}">Auswahl ändern</button></span>
+    </div>
+    <div class="ed-zeile"><span class="lbl">Note</span>${WERTE.map(d => `<button class="btn wert" data-e="wert" data-d="${d}" title="${WERTNAME[d]}">${wertIcon(d, false)}</button>`).join('')}</div>
+    <div class="ed-zeile"><span class="lbl">Pause</span>${WERTE.map(d => `<button class="btn wert" data-e="pause" data-d="${d}" title="${WERTNAME[d]}-Pause">${wertIcon(d, true)}</button>`).join('')}</div>
+    <div class="ed-zeile"><span class="lbl">Auswahl</span>
+      <button class="btn ${e && e.dot ? 'an' : ''}" data-e="punkt" ${e ? '' : 'disabled'}>• Punkt</button>
+      <button class="btn ${e && e.triplet ? 'an' : ''}" data-e="triole" ${e ? '' : 'disabled'}>3 Triole</button>
+      <button class="btn ${e && e.tie ? 'an' : ''}" data-e="bogen" ${e && !e.rest ? '' : 'disabled'}>‿ Haltebogen</button>
+      <button class="btn" data-e="np" ${e ? '' : 'disabled'}>Note ↔ Pause</button>
+      <button class="btn gefahr" data-e="loeschen" ${e ? '' : 'disabled'}>⌫ Löschen</button>
+    </div>
+    <div class="ed-zeile"><span class="lbl">Ton</span>
+      ${['E', 'F', 'G', 'A', 'B', 'C', 'D'].map(n => `<button class="btn ton" data-e="ton" data-v="${n}" ${e && !e.rest ? '' : 'disabled'}>${n}</button>`).join('')}
+      <button class="btn ton" data-e="vz" data-v="#" ${e && !e.rest ? '' : 'disabled'}>♯</button>
+      <button class="btn ton" data-e="vz" data-v="b" ${e && !e.rest ? '' : 'disabled'}>♭</button>
+      <button class="btn ton" data-e="okt" ${e && !e.rest ? '' : 'disabled'} title="Oktave höher">'</button>
+      <button class="btn" data-e="gt" ${e && !e.rest ? '' : 'disabled'}>Grundton</button>
+      <button class="btn" data-e="tonweg" ${e && e.note ? '' : 'disabled'}>Ton ✕</button>
+    </div>
+    <div class="ed-zeile"><span class="lbl">Takt</span>
+      <button class="btn" data-e="fuellen">Grundton-Achtel</button>
+      <button class="btn" data-e="fuellen4">Grundton-Viertel</button>
+      <button class="btn" data-e="leeren">Leeren</button>
+      <button class="btn" data-e="kopieren">Kopieren</button>
+      <button class="btn" data-e="einfuegen" ${zwischenablage ? '' : 'disabled'}>Einfügen</button>
+      <button class="btn ${t.leer ? 'an' : ''}" data-e="platzhalter">Platzhalter</button>
+      <button class="btn" data-e="taktdanach">＋ Takt danach</button>
+      <button class="btn gefahr" data-e="taktweg">Takt löschen</button>
+    </div>`;
+  const inp = $('#edAkkord');
+  inp.addEventListener('focus', () => merken());
+  inp.addEventListener('input', () => { aktTakt().akkord = inp.value; song().geaendert = Date.now(); speichern(); zeichneBlatt(); });
+  inp.addEventListener('keydown', k => { if (k.key === 'Enter') inp.blur(); });
+  if (fokus) { inp.focus(); }
+}
+
+$('#editor').addEventListener('click', ev => {
+  const s = song(), t = aktTakt(); if (!t) return;
+  const hit = ev.target.closest('.hit');
+  if (hit) { auswahl.ei = +hit.dataset.ei; zeichneEditor(); return; }
+  if (ev.target.closest('#edVorschau')) { auswahl.ei = null; zeichneEditor(); return; }
+  const b = ev.target.closest('[data-e]'); if (!b || b.disabled) return;
+  const a = b.dataset.e, ev_ = t.events || (t.events = []);
+  const e = auswahl.ei != null ? ev_[auswahl.ei] : null;
+  const p = s.teile[auswahl.pi];
+
+  switch (a) {
+    case 'zu': return schliesseEditor();
+    case 'undo': return rueckgaengig();
+    case 'vor': case 'nach': {
+      const alle = alleTakte(), pos = alle.findIndex(x => x[0] === auswahl.pi && x[1] === auswahl.bi);
+      const z = alle[pos + (a === 'vor' ? -1 : 1)]; if (z) oeffneEditor(z[0], z[1]); return;
+    }
+    case 'chip': return aendern(() => { t.akkord = b.dataset.v; });
+    case 'modus': edModus = b.dataset.v; return zeichneEditor();
+    case 'wert': case 'pause': {
+      const d = +b.dataset.d, pause = a === 'pause';
+      if (edModus === 'aendern' && e) return aendern(() => { e.dur = d; e.rest = pause; if (pause) { e.tie = false; } });
+      return aendern(() => {
+        t.leer = false;
+        const idx = auswahl.ei == null ? ev_.length : auswahl.ei + 1;
+        // Triole fortsetzen, wenn die vorherige Triolengruppe noch nicht voll ist
+        const A = anordnung(t, s);
+        const tg = triolenGruppen(ev_, A.ticks).find(g => g.idx[g.idx.length - 1] === idx - 1 && !g.voll);
+        let ton = '';
+        if (!pause) { for (let i = idx - 1; i >= 0; i--) if (!ev_[i].rest && ev_[i].note) { ton = ev_[i].note; break; } }
+        ev_.splice(idx, 0, { dur: d, dot: false, triplet: !!tg, rest: pause, tie: false, note: ton });
+        auswahl.ei = idx;
+      });
+    }
+    case 'punkt': return aendern(() => { e.dot = !e.dot; });
+    case 'triole': return aendern(() => { e.triplet = !e.triplet; });
+    case 'bogen': return aendern(() => { e.tie = !e.tie; });
+    case 'np': return aendern(() => { e.rest = !e.rest; if (e.rest) e.tie = false; });
+    case 'loeschen': return aendern(() => { ev_.splice(auswahl.ei, 1); auswahl.ei = auswahl.ei > 0 ? auswahl.ei - 1 : (ev_.length ? 0 : null); });
+    case 'ton': return aendern(() => { e.note = b.dataset.v; });
+    case 'vz': return aendern(() => {
+      const m = (e.note || '').match(/^([A-H])([#b]?)(.*)$/); if (!m) return;
+      e.note = m[1] + (m[2] === b.dataset.v ? '' : b.dataset.v) + m[3];
+    });
+    case 'okt': return aendern(() => { if (!e.note) return; e.note = /'$/.test(e.note) ? e.note.replace(/'+$/, '') : e.note + "'"; });
+    case 'gt': return aendern(() => {
+      const A = anordnung(t, s); e.note = grundton(t.akkord, A.starts[auswahl.ei] / A.kap) || e.note;
+    });
+    case 'tonweg': return aendern(() => { e.note = ''; });
+    case 'fuellen': case 'fuellen4': {
+      const d = a === 'fuellen' ? 8 : 4;
+      if (ev_.length && !confirm('Vorhandenen Rhythmus in diesem Takt ersetzen?')) return;
+      return aendern(() => {
+        const kap = taktKap(s), n = Math.round(kap / (TPW / d));
+        t.leer = false;
+        t.events = Array.from({ length: n }, (_, i) => ({ dur: d, dot: false, triplet: false, rest: false, tie: false, note: grundton(t.akkord, i / n) }));
+        auswahl.ei = n - 1;
+      });
+    }
+    case 'leeren': return aendern(() => { t.events = []; auswahl.ei = null; });
+    case 'kopieren': zwischenablage = kopie(t); delete zwischenablage.leer; meldung('Takt kopiert'); return zeichneEditor();
+    case 'einfuegen': return aendern(() => { t.akkord = zwischenablage.akkord; t.events = kopie(zwischenablage.events || []); t.leer = false; auswahl.ei = t.events.length ? t.events.length - 1 : null; });
+    case 'platzhalter': return aendern(() => { t.leer = !t.leer; });
+    case 'taktdanach': return aendern(() => { p.takte.splice(auswahl.bi + 1, 0, neuerTakt(t.akkord)); auswahl.bi++; auswahl.ei = null; });
+    case 'taktweg':
+      if (p.takte.length <= 1) { meldung('Ein Teil braucht mindestens einen Takt'); return; }
+      return aendern(() => { p.takte.splice(auswahl.bi, 1); auswahl.bi = Math.min(auswahl.bi, p.takte.length - 1); auswahl.ei = null; });
+  }
+});
+
+/* ---------- Dialoge ---------- */
+function formular(titel, felder, ok, extra) {
+  const hg = document.createElement('div'); hg.className = 'dlg-hg';
+  const feld = f => {
+    if (f.t === 'cb') return `<label class="cb"><input type="checkbox" data-k="${f.k}" ${f.v ? 'checked' : ''}> ${esc(f.l)}</label>`;
+    if (f.t === 'select') return `<label>${esc(f.l)}</label><select data-k="${f.k}">${f.o.map(o => `<option value="${esc(o[0])}" ${o[0] === f.v ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+    if (f.t === 'textarea') return `<label>${esc(f.l)}</label><textarea data-k="${f.k}">${esc(f.v)}</textarea>`;
+    return `<label>${esc(f.l)}</label><input type="${f.t === 'number' ? 'number' : 'text'}" data-k="${f.k}" value="${esc(f.v)}" ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.t === 'number' ? 'inputmode="numeric"' : ''}>`;
+  };
+  const inhalt = felder.map(f => Array.isArray(f) ? `<div class="zwei">${f.map(x => `<div>${feld(x)}</div>`).join('')}</div>` : feld(f)).join('');
+  hg.innerHTML = `<div class="dlg"><h3>${esc(titel)}</h3>${inhalt}
+    <div class="knoepfe">${extra ? `<button class="btn gefahr" data-d="extra" style="margin-right:auto">${esc(extra.l)}</button>` : ''}
+    <button class="btn" data-d="ab">Abbrechen</button><button class="btn primaer" data-d="ok">OK</button></div></div>`;
+  document.body.appendChild(hg);
+  const erstes = hg.querySelector('input[type=text]'); if (erstes && !('ontouchstart' in window)) erstes.focus();
+  hg.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-d]');
+    if (ev.target === hg || (b && b.dataset.d === 'ab')) { hg.remove(); return; }
+    if (b && b.dataset.d === 'extra') { hg.remove(); extra.f(); return; }
+    if (b && b.dataset.d === 'ok') {
+      const w = {}; hg.querySelectorAll('[data-k]').forEach(i => { w[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; });
+      hg.remove(); ok(w);
+    }
+  });
+}
+
+function songFelder(s) {
+  return [
+    { k: 'titel', l: 'Titel', v: s.titel || '' },
+    { k: 'interpret', l: 'Interpret', v: s.interpret || '' },
+    { k: 'untertitel', l: 'Zusatz (z. B. „Leadsheet Bass“)', v: s.untertitel || '' },
+    [{ k: 'tonart', l: 'Tonart', v: s.tonart || '', ph: 'z. B. A-Dur' }, { k: 'bpm', l: 'BPM (ca.)', t: 'number', v: s.bpm || '' }],
+    [{ k: 'taktZ', l: 'Takt: Schläge', t: 'number', v: s.taktZ || 4 }, { k: 'taktN', l: 'Notenwert', t: 'select', v: String(s.taktN || 4), o: [['4', '4 (Viertel)'], ['8', '8 (Achtel)'], ['2', '2 (Halbe)']] }]
+  ];
+}
+function songUebernehmen(s, w) {
+  s.titel = w.titel.trim(); s.interpret = w.interpret.trim(); s.untertitel = w.untertitel.trim();
+  s.tonart = w.tonart.trim(); s.bpm = w.bpm ? +w.bpm : '';
+  s.taktZ = Math.max(1, Math.min(16, +w.taktZ || 4)); s.taktN = +w.taktN || 4;
+}
+function neuerSong() {
+  const s = { id: uid(), titel: '', interpret: '', untertitel: 'Leadsheet Bass', tonart: '', bpm: '', taktZ: 4, taktN: 4, teile: [], fusszeile: '', geaendert: Date.now() };
+  formular('Neuer Song', songFelder(s), w => {
+    songUebernehmen(s, w);
+    s.teile.push({ id: uid(), typ: 'intro', name: 'INTRO', hinweis: '', wdh: '', klammer: false, fortsetzung: false, takte: [neuerTakt(), neuerTakt(), neuerTakt(), neuerTakt()] });
+    songs.push(s); speichern(); aktId = s.id; bearbeiten = true; undo = []; zeige();
+  });
+}
+function songDatenDialog() {
+  const s = song();
+  formular('Song-Daten', songFelder(s), w => aendern(() => songUebernehmen(s, w)));
+}
+function teilDialog(pi) {
+  const s = song(), neu = pi == null;
+  const p = neu ? { id: uid(), typ: 'strophe', name: '', hinweis: '', hinweisRot: false, wdh: '', klammer: false, fortsetzung: false, takte: [] } : s.teile[pi];
+  const felder = [
+    { k: 'typ', l: 'Art (Farbe)', t: 'select', v: p.typ, o: TEILTYPEN },
+    { k: 'name', l: 'Name', v: p.name, ph: 'z. B. STROPHE 1' },
+    { k: 'hinweis', l: 'Hinweis (klein unter dem Namen)', v: p.hinweis || '' },
+    { k: 'hinweisRot', l: 'Hinweis rot (unsicher)', t: 'cb', v: p.hinweisRot },
+    { k: 'wdh', l: 'Wiederholung (z. B. 2x, leer = keine)', v: p.wdh || '' },
+    { k: 'klammer', l: 'Wiederholungszeichen ( :  : ) anzeigen', t: 'cb', v: p.klammer },
+    { k: 'fortsetzung', l: 'Fortsetzung des vorigen Teils (enger Abstand)', t: 'cb', v: p.fortsetzung }
+  ];
+  if (neu) felder.push({ k: 'anzahl', l: 'Anzahl Takte', t: 'number', v: 4 });
+  formular(neu ? 'Neuer Teil' : 'Teil bearbeiten', felder, w => aendern(() => {
+    p.typ = w.typ; p.name = w.name.trim() || (TEILTYPEN.find(x => x[0] === w.typ)[1]).toUpperCase();
+    p.hinweis = w.hinweis.trim(); p.hinweisRot = w.hinweisRot; p.wdh = w.wdh.trim(); p.klammer = w.klammer; p.fortsetzung = w.fortsetzung;
+    if (neu) { const n = Math.max(1, Math.min(64, +w.anzahl || 4)); for (let i = 0; i < n; i++) p.takte.push(neuerTakt()); s.teile.push(p); }
+  }));
+}
+
+/* ---------- Export / Import ---------- */
+function dateiname(t) { return (t || 'Song').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '_') || 'Song'; }
+async function exportieren(liste, name) {
+  const text = JSON.stringify({ app: 'BassLeadsheet', version: 1, songs: liste }, null, 1);
+  const blob = new Blob([text], { type: 'application/json' });
+  try {
+    const f = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+$('#datei').addEventListener('change', async ev => {
+  const dateien = [...ev.target.files]; ev.target.value = '';
+  let neu = 0, fehler = 0;
+  for (const f of dateien) {
+    try {
+      const text = await f.text();
+      const liste = /^\s*[\[{]/.test(text) ? ausJSON(text) : [ausLeadsheetHTML(text)];
+      liste.forEach(s => {
+        const vorh = songs.findIndex(x => x.id === s.id);
+        if (vorh >= 0) {
+          if (confirm(`„${s.titel}“ ist schon vorhanden. Ersetzen? (Abbrechen = als Kopie anlegen)`)) { songs[vorh] = s; neu++; return; }
+          s.id = uid();
+        }
+        songs.push(s); neu++;
+      });
+    } catch (e) { console.error(e); fehler++; }
+  }
+  speichern(); zeichneListe();
+  meldung(`${neu} Song(s) importiert` + (fehler ? `, ${fehler} Datei(en) nicht lesbar` : ''));
+});
+
+function ausJSON(text) {
+  const d = JSON.parse(text);
+  const liste = Array.isArray(d) ? d : (d.songs || [d]);
+  return liste.filter(s => s && Array.isArray(s.teile)).map(s => Object.assign({ id: uid() }, s));
+}
+
+/* Import der bisherigen Leadsheet-HTML-Dateien (Akkorde, Ablauf, Spielmuster) */
+function ausLeadsheetHTML(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const txt = el => el ? el.textContent.replace(/ /g, ' ').replace(/\s+/g, ' ').trim() : '';
+  const s = { id: uid(), titel: txt(doc.querySelector('h1')) || 'Import', interpret: '', untertitel: '', tonart: '', bpm: '', taktZ: 4, taktN: 4, teile: [], fusszeile: '', geaendert: Date.now() };
+  const ut = txt(doc.querySelector('.untertitel'));
+  if (ut) { const t = ut.split(/\s*·\s*/); s.interpret = t[0] || ''; s.untertitel = t.slice(1).join(' · '); }
+  const eck = txt(doc.querySelector('.eckdaten b'));
+  let m;
+  if ((m = eck.match(/Tonart:\s*([^|]+)/i))) s.tonart = m[1].trim();
+  if ((m = eck.match(/(\d+)\s*\/\s*(\d+)/))) { s.taktZ = +m[1]; s.taktN = +m[2]; }
+  if ((m = eck.match(/(\d+)\s*BPM/i))) s.bpm = +m[1];
+  const kap = taktKap(s);
+
+  doc.querySelectorAll('section.teil').forEach(sec => {
+    const typ = (TEILTYPEN.find(t => sec.classList.contains(t[0])) || ['strophe'])[0];
+    const nameEl = sec.querySelector('.name'), em = nameEl && nameEl.querySelector('em');
+    let name = '';
+    if (nameEl) nameEl.childNodes.forEach(n => { if (n.nodeType === 3) name += n.textContent; });
+    const p = {
+      id: uid(), typ, name: name.replace(/\s+/g, ' ').trim(), hinweis: txt(em), hinweisRot: !!(em && em.classList.contains('unsicher')),
+      wdh: txt(sec.querySelector('.wdh')), klammer: sec.classList.contains('wdh-klammer'), fortsetzung: sec.classList.contains('fortsetzung'), takte: []
+    };
+    let vorher = null;
+    sec.querySelectorAll('.takt').forEach(tk => {
+      if (tk.classList.contains('leer')) { p.takte.push({ akkord: '', events: [], leer: true }); vorher = null; return; }
+      const spans = [...tk.querySelectorAll('.muster span')].map(x => txt(x));
+      const t = { akkord: txt(tk.querySelector('.akkord')), events: musterZuEvents(spans, kap, vorher) };
+      p.takte.push(t); vorher = t;
+    });
+    if (!p.takte.length) p.takte.push(neuerTakt());
+    s.teile.push(p);
+  });
+  const fuss = [...doc.querySelectorAll('footer p')].map(txt).filter(z => z && !/^Spielmuster/i.test(z));
+  s.fusszeile = fuss.join('\n');
+  return s;
+}
+
+const ZERLEGUNG = [[192, 1, 0], [144, 2, 1], [96, 2, 0], [72, 4, 1], [48, 4, 0], [36, 8, 1], [24, 8, 0], [12, 16, 0]];
+function zerlege(pos, len, pause) {
+  const out = [];
+  while (len > 0.01) {
+    const w = ZERLEGUNG.find(([t, d, dot]) => t <= len + 0.01 && !(dot && pause) && pos % (dot ? 48 : Math.min(t, 48)) < 0.01)
+           || ZERLEGUNG.find(([t]) => t <= len + 0.01) || [len, 16, 0];
+    out.push({ dur: w[1], dot: !!w[2] }); pos += w[0]; len -= w[0];
+  }
+  return out;
+}
+function musterZuEvents(spans, kap, vorher) {
+  const n = spans.length;
+  if (!n || spans.every(x => !x)) return [];
+  const einheit = kap / n;
+  const halten = x => /^[-–—]$/.test(x);
+  const seg = [];
+  spans.forEach(x => {
+    const l = seg[seg.length - 1];
+    if (halten(x)) {
+      if (l) l.len++;
+      else seg.push({ ton: '', len: 1, weiter: true });   // gehaltener Ton aus dem Vortakt
+    } else if (!x) { if (l && l.pause) l.len++; else seg.push({ pause: true, len: 1 }); }
+    else seg.push({ ton: x, len: 1 });
+  });
+  const ev = []; let pos = 0;
+  seg.forEach(sg => {
+    if (sg.weiter && vorher && vorher.events.length && !vorher.events[vorher.events.length - 1].rest) {
+      vorher.events[vorher.events.length - 1].tie = true;
+    } else if (sg.weiter) sg.pause = true;
+    const stuecke = zerlege(pos, sg.len * einheit, !!sg.pause);
+    stuecke.forEach((st, k) => {
+      ev.push({ dur: st.dur, dot: st.dot, triplet: false, rest: !!sg.pause, tie: !sg.pause && k < stuecke.length - 1, note: (!sg.pause && k === 0 && !sg.weiter) ? sg.ton : '' });
+    });
+    pos += sg.len * einheit;
+  });
+  return ev;
+}
+
+/* ---------- Ansicht wechseln ---------- */
+function zeige() {
+  zeichneLeiste();
+  if (song()) zeichneBlatt(); else zeichneListe();
+  window.scrollTo(0, 0);
+}
+zeige();
+
+/* ---------- Offline (Service Worker) ---------- */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

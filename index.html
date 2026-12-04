@@ -239,7 +239,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '1.4 · 04.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '1.5 · 05.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -714,6 +714,8 @@ function teilHTML(s, p, pi, ed) {
           <button class="btn" data-b="hoch" data-pi="${pi}" ${pi ? '' : 'disabled'} title="nach oben">↑</button>
           <button class="btn" data-b="runter" data-pi="${pi}" ${pi < s.teile.length - 1 ? '' : 'disabled'} title="nach unten">↓</button>
           <button class="btn" data-b="teildup" data-pi="${pi}" title="Teil duplizieren">⧉</button>
+          <button class="btn" data-b="mal2" data-pi="${pi}" title="Jeden Takt verdoppeln">×2</button>
+          <button class="btn" data-b="halb" data-pi="${pi}" ${p.takte.length > 1 ? '' : 'disabled'} title="Je zwei Takte zusammenfassen">½</button>
           <button class="btn gefahr" data-b="teildel" data-pi="${pi}" title="Teil löschen">✕</button>
         </div>` : ''}
       </div><div class="raster">`;
@@ -749,7 +751,9 @@ function zeichneBlatt() {
   let h = `<div class="blatt ${bearbeiten ? 'bearbeiten' : ''}">` + kopfHTML(s, bearbeiten);
   h += s.teile.map((p, pi) => teilHTML(s, p, pi, bearbeiten)).join('');
   if (bearbeiten) h += `<div class="teil-plus"><button class="btn primaer" data-b="teilneu">＋ Teil hinzufügen</button>
-      <button class="btn" data-b="fusszeile">Fußzeile bearbeiten</button></div>`;
+      <button class="btn" data-b="fusszeile">Fußzeile bearbeiten</button>
+      <button class="btn" data-b="allemal2">Alle Takte ×2</button>
+      <button class="btn" data-b="allehalb">Alle Takte ½</button></div>`;
   h += fussHTML(s) + `</div>`;
   M.innerHTML = h;
   window.scrollTo(0, scrollY);
@@ -765,6 +769,35 @@ $('#ansicht').addEventListener('click', ev => {
 });
 
 function neuerTakt(akkord) { return { akkord: akkord || '', events: [] }; }
+
+/* Takte verdoppeln: aus jedem Takt werden zwei; der zweite bekommt den Akkord, aber keinen Rhythmus.
+   Stehen zwei Akkorde in einem Takt („C C/B“), bekommt jeder seinen eigenen Takt. */
+function verdoppeln(p) {
+  const neu = [];
+  p.takte.forEach(t => {
+    if (t.leer) { neu.push(t); neu.push({ akkord: '', events: [], leer: true }); return; }
+    const ak = (t.akkord || '').trim().split(/\s+/).filter(Boolean);
+    if (ak.length >= 2) {
+      const k = Math.ceil(ak.length / 2);
+      t.akkord = ak.slice(0, k).join(' ');
+      neu.push(t); neu.push(neuerTakt(ak.slice(k).join(' ')));
+    } else { neu.push(t); neu.push(neuerTakt(t.akkord)); }
+  });
+  p.takte = neu;
+}
+/* Je zwei Takte zusammenfassen: gleiche Akkorde bleiben einer, verschiedene werden „A B“ */
+function halbieren(p) {
+  const neu = [];
+  for (let i = 0; i < p.takte.length; i += 2) {
+    const a = p.takte[i], b = p.takte[i + 1];
+    if (!b) { neu.push(a); continue; }
+    if (a.leer && b.leer) { neu.push({ akkord: '', events: [], leer: true }); continue; }
+    const ka = (a.akkord || '').trim(), kb = (b.akkord || '').trim();
+    const letzter = ka.split(/\s+/).pop();
+    neu.push(neuerTakt(!kb || kb === ka || kb === letzter ? ka : (ka ? ka + ' ' + kb : kb)));
+  }
+  p.takte = neu;
+}
 
 function blattAktion(a, pi) {
   const s = song();
@@ -782,6 +815,20 @@ function blattAktion(a, pi) {
   if (a === 'teildel') {
     if (!confirm(`Teil „${s.teile[pi].name}“ löschen?`)) return;
     schliesseEditor(); return aendern(() => s.teile.splice(pi, 1));
+  }
+  if (a === 'mal2' || a === 'allemal2') {
+    const ziel = a === 'mal2' ? [s.teile[pi]] : s.teile;
+    if (a === 'allemal2' && !confirm('Alle Takte im ganzen Song verdoppeln?')) return;
+    schliesseEditor();
+    return aendern(() => ziel.forEach(verdoppeln));
+  }
+  if (a === 'halb' || a === 'allehalb') {
+    const ziel = a === 'halb' ? [s.teile[pi]] : s.teile;
+    const mitRhythmus = ziel.some(p => p.takte.some(t => (t.events || []).length));
+    if (!confirm((a === 'halb' ? 'Je zwei Takte dieses Teils' : 'Je zwei Takte im ganzen Song') + ' zu einem zusammenfassen?'
+      + (mitRhythmus ? '\n\nAchtung: Eingetragener Rhythmus geht dabei verloren.' : ''))) return;
+    schliesseEditor();
+    return aendern(() => ziel.forEach(halbieren));
   }
   if (a === 'taktplus') return aendern(() => s.teile[pi].takte.push(neuerTakt()));
   if (a === 'zeileplus') return aendern(() => { for (let i = 0; i < 4; i++) s.teile[pi].takte.push(neuerTakt()); });

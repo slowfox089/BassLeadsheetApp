@@ -8,12 +8,30 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
 2. Auf „Teilen“ tippen, dann „Zum Home-Bildschirm“ wählen.
 3. Die App danach immer über das Icon starten. Die Songs werden in der App gespeichert, nicht in Safari.
 
-## Songs
-- **＋ Neuer Song**: Titel, Tonart, Taktart und BPM eingeben.
-- **Importieren**:
-  - Bisherige Leadsheet-HTML-Dateien: Die App übernimmt Akkorde, Ablauf und Spielmuster und wandelt sie in Rhythmus um.
-  - Sicherungen (.json).
-- **⇪ / Alle exportieren**: Sicherung als .json speichern, z. B. in „Dateien“ oder per AirDrop. Mach das regelmäßig!
+## Bibliothek (Startseite)
+- **Playlists** stehen oben: Antippen öffnet die Playlist, ▶ startet sie direkt im Play-Modus.
+- **Alle Songs** stehen darunter:
+  - **＋ Neuer Song**: Titel, Tonart, Taktart und BPM eingeben.
+  - **Importieren**:
+    - Bisherige Leadsheet-HTML-Dateien: Die App übernimmt Akkorde, Ablauf und Spielmuster und wandelt sie in Rhythmus um.
+    - Sicherungen (.json), auch mit Playlists.
+  - **Alles sichern**: Alle Songs und Playlists als .json speichern. Mach das regelmäßig!
+  - Pro Song gibt es diese Knöpfe:
+    - **＋☰** ordnet den Song einer oder mehreren Playlists zu oder legt dabei direkt eine neue an.
+    - ⧉ dupliziert den Song, ⇪ exportiert ihn, 🗑 löscht ihn.
+
+## Playlists
+- In einer Playlist bestimmst du mit ↑ und ↓ die Reihenfolge, wie bei einer Setlist. ✕ entfernt einen Song aus der Playlist. Der Song selbst bleibt dabei erhalten.
+- **＋ Songs auswählen**: Songs per Haken hinzufügen oder entfernen.
+- **▶ Play** startet am Anfang der Playlist, ▶ neben einem Song startet ab diesem Song.
+- Öffnest du einen Song aus einer Playlist, führt der Zurück-Knopf wieder dorthin.
+
+## Play-Modus (▶)
+- Der Song wird im Vollbild so groß wie möglich und ohne Scrollen angezeigt.
+- Lange Songs teilt die App automatisch auf zwei Spalten auf, wenn sie dadurch größer lesbar sind.
+- **Nächster / voriger Song**: mit dem Bluetooth-Pedal (Pfeiltasten, Bild auf/ab oder Leertaste) oder durch Wischen nach links bzw. rechts.
+- **Einmal tippen** blendet für ein paar Sekunden eine Leiste mit „‹ Zurück“, ◀, ▶ und „♪ Töne“ ein.
+- Während des Play-Modus bleibt der Bildschirm an.
 
 ## Ansicht
 - **♪ Töne**: blendet die Töne über den Rhythmuszeichen ein oder aus.

@@ -191,6 +191,9 @@
   .liste h2.gross { font-size: 22px; text-transform: none; letter-spacing: 0; color: #000; margin: 4px 0 12px; }
   .song-item .nr { width: 28px; text-align: right; color: var(--grau); font-size: 14px; flex: none; }
   .song-item .pl { display: inline-block; background: #EEF2F8; border-radius: 8px; padding: 0 6px; margin: 3px 4px 0 0; font-size: 11px; color: #2B4C7E; }
+  .griff { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #888; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+  .pl-zeile { background: #fff; transition: transform .15s ease; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .pl-zeile.zieht { position: relative; z-index: 5; transition: none; box-shadow: 0 6px 18px rgba(0,0,0,.22); border-radius: 8px; }
   .dlg .scroll { max-height: 52vh; overflow-y: auto; border: 1px solid #e3e3e3; border-radius: 8px; padding: 2px 8px; margin-top: 8px; }
   .dlg .scroll .cb { margin: 0; padding: 9px 0; border-bottom: 1px solid #f0f0f0; }
 
@@ -236,7 +239,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '1.3 · 04.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '1.4 · 04.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -565,12 +568,11 @@ function zeichnePlaylist() {
       <button class="btn" data-l="plexport" ${pl.songIds.length ? '' : 'disabled'}>Exportieren</button>
       <button class="btn gefahr" data-l="pldel">Löschen</button>
     </div>
-    ${pl.songIds.length ? pl.songIds.map((id, i) => { const s = songs.find(x => x.id === id); return `<div class="song-item">
+    ${pl.songIds.length ? pl.songIds.map((id, i) => { const s = songs.find(x => x.id === id); return `<div class="song-item pl-zeile" data-i="${i}">
+        <span class="griff" title="Festhalten und ziehen zum Sortieren">≡</span>
         <span class="nr">${i + 1}.</span>
         <div class="st" data-l="oeffnen" data-id="${id}"><b>${esc(s.titel || 'Ohne Titel')}</b><small>${esc(songMeta(s))}</small></div>
         <button class="btn" data-l="plplayab" data-i="${i}" title="Ab hier abspielen">▶</button>
-        <button class="btn" data-l="plhoch" data-i="${i}" ${i ? '' : 'disabled'} title="nach oben">↑</button>
-        <button class="btn" data-l="plrunter" data-i="${i}" ${i < pl.songIds.length - 1 ? '' : 'disabled'} title="nach unten">↓</button>
         <button class="btn gefahr" data-l="plraus" data-i="${i}" title="Aus Playlist entfernen">✕</button>
       </div>`; }).join('') : `<div class="leer-hinweis">Noch keine Songs in dieser Playlist.<br>Über „＋ Songs auswählen“ hinzufügen.</div>`}
   </div>`;
@@ -622,6 +624,54 @@ $('#ansicht').addEventListener('click', ev => {
       playlists = playlists.filter(x => x !== pl); plSpeichern(); plAktiv = null; return zeige();
   }
 });
+
+/* Sortieren per Griff: festhalten, ziehen, loslassen (Finger, Stift oder Maus) */
+let zieh = null;
+$('#ansicht').addEventListener('pointerdown', ev => {
+  const g = ev.target.closest('.griff'); if (!g || song()) return;
+  const zeile = g.closest('.pl-zeile');
+  const liste = [...document.querySelectorAll('.pl-zeile')];
+  ev.preventDefault();
+  try { g.setPointerCapture(ev.pointerId); } catch (e) {}
+  const oben = liste.map(z => z.getBoundingClientRect().top + window.scrollY);
+  const hoehe = liste.map(z => z.getBoundingClientRect().height);
+  const von = +zeile.dataset.i;
+  zieh = { von, nach: von, y0: ev.clientY + window.scrollY, zeile, liste, oben, hoehe };
+  zeile.classList.add('zieht');
+});
+document.addEventListener('pointermove', ev => {
+  if (!zieh) return;
+  ev.preventDefault();
+  if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 12);
+  else if (ev.clientY < 90) window.scrollBy(0, -12);
+  const y = ev.clientY + window.scrollY, dy = y - zieh.y0;
+  const { von, liste, oben, hoehe } = zieh;
+  zieh.zeile.style.transform = `translateY(${dy}px)`;
+  const mitte = oben[von] + hoehe[von] / 2 + dy;
+  let nach = von;
+  liste.forEach((z, j) => {
+    const m = oben[j] + hoehe[j] / 2;
+    if (j < von && mitte < m) nach = Math.min(nach, j);
+    if (j > von && mitte > m) nach = Math.max(nach, j);
+  });
+  zieh.nach = nach;
+  liste.forEach((z, j) => {
+    if (j === von) return;
+    let v = 0;
+    if (von < nach && j > von && j <= nach) v = -hoehe[von];
+    if (nach < von && j >= nach && j < von) v = hoehe[von];
+    z.style.transform = v ? `translateY(${v}px)` : '';
+  });
+}, { passive: false });
+function ziehEnde() {
+  if (!zieh) return;
+  const { von, nach } = zieh; zieh = null;
+  const pl = playlists.find(x => x.id === plAktiv);
+  if (pl && von !== nach) { const t = pl.songIds.splice(von, 1)[0]; pl.songIds.splice(nach, 0, t); plSpeichern(); }
+  zeichnePlaylist();
+}
+document.addEventListener('pointerup', ziehEnde);
+document.addEventListener('pointercancel', ziehEnde);
 
 function zuPlaylistDialog(sid) {
   const s = songs.find(x => x.id === sid);

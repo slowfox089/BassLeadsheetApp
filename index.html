@@ -239,7 +239,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '1.5 · 05.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '1.6 · 06.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -908,7 +908,8 @@ function zeichneEditor() {
       ${['E', 'F', 'G', 'A', 'B', 'C', 'D'].map(n => `<button class="btn ton" data-e="ton" data-v="${n}" ${e && !e.rest ? '' : 'disabled'}>${n}</button>`).join('')}
       <button class="btn ton" data-e="vz" data-v="#" ${e && !e.rest ? '' : 'disabled'}>♯</button>
       <button class="btn ton" data-e="vz" data-v="b" ${e && !e.rest ? '' : 'disabled'}>♭</button>
-      <button class="btn ton" data-e="okt" ${e && !e.rest ? '' : 'disabled'} title="Oktave höher">'</button>
+      <button class="btn ton ${e && /(^|[^'])'$/.test(e.note || '') ? 'an' : ''}" data-e="okt" data-v="1" ${e && !e.rest && e.note ? '' : 'disabled'} title="Eine Oktave höher">'</button>
+      <button class="btn ton ${e && /''$/.test(e.note || '') ? 'an' : ''}" data-e="okt" data-v="2" ${e && !e.rest && e.note ? '' : 'disabled'} title="Zwei Oktaven höher">''</button>
       <button class="btn" data-e="gt" ${e && !e.rest ? '' : 'disabled'}>Grundton</button>
       <button class="btn" data-e="tonweg" ${e && e.note ? '' : 'disabled'}>Ton ✕</button>
     </div>
@@ -973,7 +974,11 @@ $('#editor').addEventListener('click', ev => {
       const m = (e.note || '').match(/^([A-H])([#b]?)(.*)$/); if (!m) return;
       e.note = m[1] + (m[2] === b.dataset.v ? '' : b.dataset.v) + m[3];
     });
-    case 'okt': return aendern(() => { if (!e.note) return; e.note = /'$/.test(e.note) ? e.note.replace(/'+$/, '') : e.note + "'"; });
+    case 'okt': return aendern(() => {        // ' = eine Oktave höher, '' = zwei; nochmal tippen = zurück
+      if (!e.note) return;
+      const basis = e.note.replace(/'+$/, ''), jetzt = e.note.length - basis.length, soll = +b.dataset.v;
+      e.note = basis + "'".repeat(jetzt === soll ? 0 : soll);
+    });
     case 'gt': return aendern(() => {
       const A = anordnung(t, s); e.note = grundton(t.akkord, A.starts[auswahl.ei] / A.kap) || e.note;
     });

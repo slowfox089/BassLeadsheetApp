@@ -209,6 +209,9 @@
     padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top));
     background: rgba(247,247,247,.97); border-bottom: 1px solid #ccc; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
   .play-leiste .titel { flex: 1; text-align: center; font-weight: bold; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .play-hinweis { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 1;
+    background: rgba(43,76,126,.92); color: #fff; font-size: 15px; font-weight: bold; padding: 7px 14px; border-radius: 18px; pointer-events: none; }
+  .play-hinweis:empty { display: none; }
   #playMess { position: absolute; left: -30000px; top: 0; visibility: hidden; }
 
   /* ===== Druck ===== */
@@ -228,7 +231,7 @@
 <div class="topbar" id="topbar"></div>
 <main id="ansicht"></main>
 <div class="editor hidden" id="editor"></div>
-<div class="play hidden" id="play"><div class="play-flaeche" id="playFlaeche"></div><div class="play-leiste hidden" id="playLeiste"></div></div>
+<div class="play hidden" id="play"><div class="play-flaeche" id="playFlaeche"></div><div class="play-hinweis" id="playHinweis"></div><div class="play-leiste hidden" id="playLeiste"></div></div>
 <div id="playMess" class="blatt play-blatt"></div>
 <input type="file" id="datei" class="hidden" accept=".json,.html,.htm,application/json,text/html" multiple>
 
@@ -239,7 +242,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '1.7 · 06.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '1.8 · 06.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -1221,7 +1224,7 @@ function starte(ids, i, plId) {
   ids = (ids || []).filter(id => songs.some(s => s.id === id));
   if (!ids.length) return;
   if (auswahl) schliesseEditor();
-  play = { ids, i: Math.max(0, Math.min(i || 0, ids.length - 1)), plId: plId || null };
+  play = { ids, i: Math.max(0, Math.min(i || 0, ids.length - 1)), plId: plId || null, seite: 0, seiten: 1 };
   $('#play').classList.remove('hidden');
   document.documentElement.style.overflow = 'hidden';
   const el = document.documentElement;
@@ -1244,7 +1247,7 @@ function beendePlay() {
   const id = play.ids[play.i];
   play = null;
   clearTimeout(leisteTimer);
-  $('#play').classList.add('hidden'); $('#playLeiste').classList.add('hidden'); $('#playFlaeche').innerHTML = '';
+  $('#play').classList.add('hidden'); $('#playLeiste').classList.add('hidden'); $('#playFlaeche').innerHTML = ''; $('#playHinweis').textContent = '';
   document.documentElement.style.overflow = '';
   try {
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -1258,49 +1261,79 @@ async function wachHalten() {
 }
 document.addEventListener('visibilitychange', () => { if (play && document.visibilityState === 'visible') wachHalten(); });
 
-/* Layout so wählen, dass der Song ohne Scrollen möglichst groß auf den Bildschirm passt:
-   1 Spalte in mehreren Breiten, bei langen Songs auch 2 Spalten – das größte Ergebnis gewinnt. */
+/* Layout: Der Song wird immer auf die volle Bildschirmbreite skaliert.
+   Hochformat = 1 Spalte, Querformat = 2 Spalten. Passt er nicht auf eine Seite,
+   wird an den Grenzen der Song-Teile auf mehrere Seiten verteilt (blättern per Tipp oder Pedal). */
+const HINWEIS_H = 40;   // Platz unten für den Hinweis „weiter“ (Bildschirm-Pixel)
 function zeichnePlay() {
   if (!play) return;
   const s = songs.find(x => x.id === play.ids[play.i]);
   const F = $('#playFlaeche'), M = $('#playMess');
   const W = F.clientWidth - 16, H = F.clientHeight - 16;
+  const quer = W > H;
+  const spalten = quer ? 2 : 1, b = quer ? 560 : 720, gap = 28;
+  const breite = spalten * b + (spalten - 1) * gap;
+  const sc = Math.min(W / breite, 3);
+  const hoehe = H / sc, reserve = HINWEIS_H / sc;
   const kopf = kopfHTML(s, false);
   const teile = s.teile.map((p, pi) => teilHTML(s, p, pi, false));
-  let best = null;
-  const messen = (html, breite) => { M.style.width = breite + 'px'; M.innerHTML = html; return { w: Math.max(breite, M.scrollWidth), h: M.scrollHeight }; };
-  const bewerte = (html, breite, spalte) => {
-    const m = messen(html, breite);
-    const sc = Math.min(W / m.w, H / m.h, 3);
-    const punkte = sc * Math.sqrt(spalte / 680);     // Schriftgröße und Rhythmusgröße gemeinsam
-    if (!best || punkte > best.punkte) best = { html, breite, sc, punkte };
-  };
-  for (const b of [520, 620, 720, 840, 980]) {
-    bewerte(kopf + `<div class="play-spalten"><div class="play-spalte" style="width:${b}px">${teile.join('')}</div></div>`, b, b);
-  }
-  if (teile.length > 1) for (const b of [460, 560, 660]) {
-    M.style.width = b + 'px';
-    M.innerHTML = `<div class="play-spalte" style="width:${b}px">${teile.join('')}</div>`;
-    const secs = [...M.querySelectorAll('section.teil')];
-    const hs = secs.map((el, k) => (k + 1 < secs.length ? secs[k + 1].offsetTop : M.scrollHeight) - el.offsetTop);
-    const ges = hs.reduce((a, c) => a + c, 0);
-    let teilung = 1, min = Infinity, acc = 0;
-    for (let j = 1; j < hs.length; j++) { acc += hs[j - 1]; const mx = Math.max(acc, ges - acc); if (mx < min) { min = mx; teilung = j; } }
-    const gap = 28, breite = 2 * b + gap;
-    bewerte(kopf + `<div class="play-spalten"><div class="play-spalte" style="width:${b}px">${teile.slice(0, teilung).join('')}</div>`
-                 + `<div class="play-spalte" style="width:${b}px">${teile.slice(teilung).join('')}</div></div>`, breite, b);
-  }
+
+  // Höhen messen
+  M.style.width = breite + 'px'; M.innerHTML = kopf;
+  const kopfH = M.scrollHeight;
+  M.style.width = b + 'px'; M.innerHTML = `<div class="play-spalte" style="width:${b}px">${teile.join('')}</div>`;
+  const secs = [...M.querySelectorAll('section.teil')];
+  const hs = secs.map((el, k) => (k + 1 < secs.length ? secs[k + 1].offsetTop : M.scrollHeight) - el.offsetTop);
   M.innerHTML = '';
-  F.innerHTML = `<div class="blatt play-blatt" style="width:${best.breite}px; zoom:${best.sc.toFixed(4)}">${best.html}</div>`;
+
+  // Teile auf Spalten und Seiten verteilen
+  const seiten = [];
+  let seite = null, spalte = 0, belegt = 0;
+  const neueSeite = () => { seite = { spalten: Array.from({ length: spalten }, () => []) }; seiten.push(seite); spalte = 0; belegt = 0; };
+  const platz = () => hoehe - reserve - (seiten.length === 1 ? kopfH : 0);
+  neueSeite();
+  hs.forEach((h, i) => {
+    if (belegt + h > platz() && seite.spalten[spalte].length) {
+      if (spalte + 1 < spalten) { spalte++; belegt = 0; } else neueSeite();
+    }
+    seite.spalten[spalte].push(i); belegt += h;
+  });
+
+  play.seiten = seiten.length;
+  if (play.seite < 0 || play.seite >= seiten.length) play.seite = play.seite < 0 ? seiten.length - 1 : Math.min(play.seite, seiten.length - 1);
+  const akt = seiten[play.seite];
+  const html = (play.seite === 0 ? kopf : '') + `<div class="play-spalten">` +
+    akt.spalten.map(sp => `<div class="play-spalte" style="width:${b}px">${sp.map(i => teile[i]).join('')}</div>`).join('') + `</div>`;
+  F.innerHTML = `<div class="blatt play-blatt" style="width:${breite}px; zoom:${sc.toFixed(4)}">${html}</div>`;
+
+  // Hinweis unten rechts
+  let hinweis = '';
+  const naechster = play.i + 1 < play.ids.length ? songs.find(x => x.id === play.ids[play.i + 1]) : null;
+  if (play.seite < play.seiten - 1) hinweis = `Seite ${play.seite + 1}/${play.seiten} · weiter ▸`;
+  else if (naechster) hinweis = (play.seiten > 1 ? `Seite ${play.seiten}/${play.seiten} · ` : '') + `Nächster Song: ${naechster.titel || 'Ohne Titel'} ▸`;
+  else if (play.seiten > 1) hinweis = `Seite ${play.seiten}/${play.seiten}`;
+  $('#playHinweis').textContent = hinweis;
+}
+
+/* Blättern: erst die Seiten des Songs, dann zum nächsten/vorigen Song der Playlist */
+function playWeiter() {
+  if (!play) return;
+  if (play.seite < play.seiten - 1) { play.seite++; zeichnePlay(); if (!$('#playLeiste').classList.contains('hidden')) zeigeLeiste(); }
+  else playWechsel(1);
+}
+function playZurueck() {
+  if (!play) return;
+  if (play.seite > 0) { play.seite--; zeichnePlay(); if (!$('#playLeiste').classList.contains('hidden')) zeigeLeiste(); }
+  else playWechsel(-1, true);
 }
 
 function zeigeLeiste() {
   if (!play) return;
   const L = $('#playLeiste'); const s = songs.find(x => x.id === play.ids[play.i]);
   L.innerHTML = `<button class="btn" data-p="ende">‹ Zurück</button>
-    <button class="btn" data-p="vor" ${play.i ? '' : 'disabled'}>◀</button>
-    <span class="titel">${play.ids.length > 1 ? (play.i + 1) + '/' + play.ids.length + ' · ' : ''}${esc(s.titel || 'Ohne Titel')}${play.plId ? ` <small style="font-weight:normal;color:#555">☰ ${esc(plName(play.plId))}</small>` : ''}</span>
-    <button class="btn" data-p="nach" ${play.i < play.ids.length - 1 ? '' : 'disabled'}>▶</button>
+    <button class="btn" data-p="vor" ${play.i ? '' : 'disabled'} title="Voriger Song">◀</button>
+    <span class="titel">${play.ids.length > 1 ? (play.i + 1) + '/' + play.ids.length + ' · ' : ''}${esc(s.titel || 'Ohne Titel')}${play.seiten > 1 ? ` <small style="font-weight:normal;color:#555">S. ${play.seite + 1}/${play.seiten}</small>` : ''}${play.plId ? ` <small style="font-weight:normal;color:#555">☰ ${esc(plName(play.plId))}</small>` : ''}</span>
+    <button class="btn" data-p="nach" ${play.i < play.ids.length - 1 ? '' : 'disabled'} title="Nächster Song">▶</button>
     <button class="btn ${einst.toene ? 'an' : ''}" data-p="toene">♪ Töne</button>`;
   L.classList.remove('hidden');
   clearTimeout(leisteTimer); leisteTimer = setTimeout(() => L.classList.add('hidden'), 4000);
@@ -1309,11 +1342,11 @@ function leisteUmschalten() {
   const L = $('#playLeiste');
   if (L.classList.contains('hidden')) zeigeLeiste(); else { L.classList.add('hidden'); clearTimeout(leisteTimer); }
 }
-function playWechsel(d) {
+function playWechsel(d, aufLetzteSeite) {
   if (!play) return;
   const n = play.i + d;
-  if (n < 0 || n >= play.ids.length) { meldung(play.ids.length < 2 ? 'Nur ein Song' : (d > 0 ? 'Letzter Song der Playlist' : 'Erster Song der Playlist')); return; }
-  play.i = n; zeichnePlay();
+  if (n < 0 || n >= play.ids.length) { meldung(play.ids.length < 2 ? (d > 0 ? 'Ende des Songs' : 'Anfang des Songs') : (d > 0 ? 'Letzter Song der Playlist' : 'Erster Song der Playlist')); return; }
+  play.i = n; play.seite = aufLetzteSeite ? -1 : 0; zeichnePlay();
   if (!$('#playLeiste').classList.contains('hidden')) zeigeLeiste();
   else meldung((play.i + 1) + '/' + play.ids.length + ' · ' + (songs.find(x => x.id === play.ids[play.i]).titel || ''));
 }
@@ -1334,17 +1367,23 @@ $('#play').addEventListener('touchstart', ev => {
 $('#play').addEventListener('touchend', ev => {
   if (!tStart || ev.target.closest('#playLeiste')) { tStart = null; return; }
   const t = ev.changedTouches[0], dx = t.clientX - tStart.x, dy = t.clientY - tStart.y; tStart = null;
-  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { ev.preventDefault(); playWechsel(dx < 0 ? 1 : -1); }
-  else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { ev.preventDefault(); leisteUmschalten(); }
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { ev.preventDefault(); if (dx < 0) playWeiter(); else playZurueck(); }
+  else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { ev.preventDefault(); tippen(t.clientX, t.clientY); }
 });
-$('#play').addEventListener('click', ev => { if (!ev.target.closest('#playLeiste')) leisteUmschalten(); });
+$('#play').addEventListener('click', ev => { if (!ev.target.closest('#playLeiste')) tippen(ev.clientX, ev.clientY); });
+/* Tippzonen: oberer Rand = Leiste, linkes Viertel = zurück, sonst = weiter */
+function tippen(x, y) {
+  if (y < window.innerHeight * 0.12) leisteUmschalten();
+  else if (x < window.innerWidth * 0.25) playZurueck();
+  else playWeiter();
+}
 
 /* Bluetooth-Pedale senden Pfeiltasten, Bild auf/ab oder Leertaste */
 document.addEventListener('keydown', ev => {
   if (!play) return;
   const k = ev.key;
-  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { ev.preventDefault(); playWechsel(1); }
-  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { ev.preventDefault(); playWechsel(-1); }
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { ev.preventDefault(); playWeiter(); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { ev.preventDefault(); playZurueck(); }
   else if (k === 'Escape') beendePlay();
 });
 let groesseTimer = null;

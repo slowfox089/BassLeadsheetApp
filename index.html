@@ -239,7 +239,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '1.6 · 06.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '1.7 · 06.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -1062,7 +1062,7 @@ function teilDialog(pi) {
   const p = neu ? { id: uid(), typ: 'strophe', name: '', hinweis: '', hinweisRot: false, wdh: '', klammer: false, fortsetzung: false, takte: [] } : s.teile[pi];
   const felder = [
     { k: 'typ', l: 'Art (Farbe)', t: 'select', v: p.typ, o: TEILTYPEN },
-    { k: 'name', l: 'Name', v: p.name, ph: 'z. B. STROPHE 1' },
+    { k: 'name', l: 'Name (darf leer bleiben, z. B. bei einer Fortsetzung)', v: p.name, ph: 'z. B. STROPHE 1' },
     { k: 'hinweis', l: 'Hinweis (klein unter dem Namen)', v: p.hinweis || '' },
     { k: 'hinweisRot', l: 'Hinweis rot (unsicher)', t: 'cb', v: p.hinweisRot },
     { k: 'wdh', l: 'Wiederholung (z. B. 2x, leer = keine)', v: p.wdh || '' },
@@ -1071,7 +1071,9 @@ function teilDialog(pi) {
   ];
   if (neu) felder.push({ k: 'anzahl', l: 'Anzahl Takte', t: 'number', v: 4 });
   formular(neu ? 'Neuer Teil' : 'Teil bearbeiten', felder, w => aendern(() => {
-    p.typ = w.typ; p.name = w.name.trim() || (TEILTYPEN.find(x => x[0] === w.typ)[1]).toUpperCase();
+    p.typ = w.typ;
+    // Leerer Name ist erlaubt; nur ein neuer, eigenständiger Teil bekommt automatisch den Namen seiner Art
+    p.name = w.name.trim() || (neu && !w.fortsetzung ? (TEILTYPEN.find(x => x[0] === w.typ)[1]).toUpperCase() : '');
     p.hinweis = w.hinweis.trim(); p.hinweisRot = w.hinweisRot; p.wdh = w.wdh.trim(); p.klammer = w.klammer; p.fortsetzung = w.fortsetzung;
     if (neu) { const n = Math.max(1, Math.min(64, +w.anzahl || 4)); for (let i = 0; i < n; i++) p.takte.push(neuerTakt()); s.teile.push(p); }
   }));

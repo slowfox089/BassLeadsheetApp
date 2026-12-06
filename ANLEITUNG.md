@@ -21,16 +21,17 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
     - ⧉ dupliziert den Song, ⇪ exportiert ihn, 🗑 löscht ihn.
 
 ## Playlists
-- In einer Playlist bestimmst du mit ↑ und ↓ die Reihenfolge, wie bei einer Setlist. ✕ entfernt einen Song aus der Playlist. Der Song selbst bleibt dabei erhalten.
+- In einer Playlist bestimmst du die Reihenfolge wie bei einer Setlist: Griff ≡ links festhalten und den Song an die gewünschte Stelle ziehen. ✕ entfernt einen Song aus der Playlist. Der Song selbst bleibt dabei erhalten.
 - **＋ Songs auswählen**: Songs per Haken hinzufügen oder entfernen.
 - **▶ Play** startet am Anfang der Playlist, ▶ neben einem Song startet ab diesem Song.
 - Öffnest du einen Song aus einer Playlist, führt der Zurück-Knopf wieder dorthin.
 
 ## Play-Modus (▶)
-- Der Song wird im Vollbild so groß wie möglich und ohne Scrollen angezeigt.
-- Lange Songs teilt die App automatisch auf zwei Spalten auf, wenn sie dadurch größer lesbar sind.
-- **Nächster / voriger Song**: mit dem Bluetooth-Pedal (Pfeiltasten, Bild auf/ab oder Leertaste) oder durch Wischen nach links bzw. rechts.
-- **Einmal tippen** blendet für ein paar Sekunden eine Leiste mit „‹ Zurück“, ◀, ▶ und „♪ Töne“ ein.
+- Der Song wird im Vollbild immer auf die volle Bildschirmbreite skaliert: im Hochformat einspaltig, im Querformat zweispaltig.
+- Ist ein Song länger als eine Seite, verteilt die App ihn an den Grenzen der Song-Teile auf mehrere Seiten. Unten rechts steht dann „Seite 1/2 · weiter ▸“.
+- **Weiter**: Tipp auf das Leadsheet, Pedal (Pfeil rechts/unten, Bild ab, Leertaste) oder Wischen nach links. Erst kommen die weiteren Seiten, danach der nächste Song der Playlist. Auf der letzten Seite zeigt der Hinweis den nächsten Song an.
+- **Zurück**: Tipp ins linke Viertel des Bildschirms, Pedal (Pfeil links/oben, Bild auf) oder Wischen nach rechts.
+- **Tipp an den oberen Rand** blendet für ein paar Sekunden die Leiste mit „‹ Zurück“, ◀ ▶ (Song wechseln) und „♪ Töne“ ein.
 - Während des Play-Modus bleibt der Bildschirm an.
 
 ## Ansicht
@@ -39,9 +40,10 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
 
 ## Bearbeiten (✎)
 - **Teile**:
-  - ✎ öffnet Name, Farbe, Hinweis und Wiederholung („2x“).
+  - ✎ öffnet Name, Farbe, Hinweis und Wiederholung („2x“). Der Name darf leer bleiben, z. B. bei einer Fortsetzung des vorigen Teils.
   - Außerdem lassen sich die Wiederholungszeichen ein- und ausschalten.
   - ↑ und ↓ verschieben einen Teil, ⧉ dupliziert ihn, ✕ löscht ihn.
+  - **×2** verdoppelt jeden Takt des Teils (der zweite Takt bekommt nur den Akkord), **½** fasst je zwei Takte zusammen. Unten gibt es dasselbe für den ganzen Song.
 - **＋ Takt / ＋ 4 Takte**: Takte am Ende des Teils anhängen.
 - **Auf einen Takt tippen** öffnet unten den Takt-Editor:
   - **Akkord**: eintippen oder einen Akkord antippen, der im Song schon vorkommt.
@@ -50,7 +52,7 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
   - **Im Rhythmus auf ein Zeichen tippen**, um es auszuwählen.
   - **Punkt, Triole, Haltebogen, Note ↔ Pause** gelten für die Auswahl.
     Nach einer Triolen-Note werden automatisch weitere Triolen eingefügt, bis die Gruppe voll ist.
-  - **Ton**: Notenname über dem Zeichen. ♯ und ♭ ändern das Vorzeichen, `'` steht für eine Oktave höher.
+  - **Ton**: Notenname über dem Zeichen. ♯ und ♭ ändern das Vorzeichen, `'` steht für eine Oktave höher, `''` für zwei.
     „Grundton“ übernimmt den Grundton des Akkords.
   - **Grundton-Achtel/-Viertel**: füllt den Takt in einem Schritt.
   - **Kopieren / Einfügen**: kopiert einen Takt mit Akkord und Rhythmus.
@@ -59,4 +61,4 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
   - Mit ◀ und ▶ wechselst du zum vorigen oder nächsten Takt, ↶ macht den letzten Schritt rückgängig.
 
 ## Updates
-Neue Versionen lädt die App beim Start im Hintergrund. Sie sind ab dem übernächsten Start aktiv.
+Neue Versionen holt die App beim Start, wenn das iPad online ist. Die aktuelle Versionsnummer steht unten in der Bibliothek.

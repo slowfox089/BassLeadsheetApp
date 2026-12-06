@@ -242,7 +242,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '1.8 · 06.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '1.9 · 06.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -923,6 +923,7 @@ function zeichneEditor() {
       <button class="btn" data-e="kopieren">Kopieren</button>
       <button class="btn" data-e="einfuegen" ${zwischenablage ? '' : 'disabled'}>Einfügen</button>
       <button class="btn ${t.leer ? 'an' : ''}" data-e="platzhalter">Platzhalter</button>
+      <button class="btn" data-e="taktdavor">＋ Takt davor</button>
       <button class="btn" data-e="taktdanach">＋ Takt danach</button>
       <button class="btn gefahr" data-e="taktweg">Takt löschen</button>
     </div>`;
@@ -1000,6 +1001,7 @@ $('#editor').addEventListener('click', ev => {
     case 'kopieren': zwischenablage = kopie(t); delete zwischenablage.leer; meldung('Takt kopiert'); return zeichneEditor();
     case 'einfuegen': return aendern(() => { t.akkord = zwischenablage.akkord; t.events = kopie(zwischenablage.events || []); t.leer = false; auswahl.ei = t.events.length ? t.events.length - 1 : null; });
     case 'platzhalter': return aendern(() => { t.leer = !t.leer; });
+    case 'taktdavor': return aendern(() => { p.takte.splice(auswahl.bi, 0, neuerTakt(t.akkord)); auswahl.ei = null; });   // neuer Takt rückt an die Stelle und ist ausgewählt
     case 'taktdanach': return aendern(() => { p.takte.splice(auswahl.bi + 1, 0, neuerTakt(t.akkord)); auswahl.bi++; auswahl.ei = null; });
     case 'taktweg':
       if (p.takte.length <= 1) { meldung('Ein Teil braucht mindestens einen Takt'); return; }

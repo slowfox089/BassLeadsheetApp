@@ -251,7 +251,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.2 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.3 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -1283,10 +1283,12 @@ document.addEventListener('visibilitychange', () => { if (play && document.visib
    Hochformat = 1 Spalte, Querformat = 2 Spalten. Passt er nicht auf eine Seite,
    wird an den Grenzen der Song-Teile auf mehrere Seiten verteilt (blättern per Tipp oder Pedal). */
 const HINWEIS_H = 40;   // Platz unten für den Hinweis „weiter“ (Bildschirm-Pixel)
+const FOLGESEITE_OBEN = 40;   // Folgeseiten beginnen tiefer, damit die iPad-Fensterknöpfe (●●●) oben links nichts verdecken
 function zeichnePlay() {
   if (!play) return;
   const s = songs.find(x => x.id === play.ids[play.i]);
   const F = $('#playFlaeche'), M = $('#playMess');
+  F.style.paddingTop = '';
   const W = F.clientWidth - 16, H = F.clientHeight - 16;
   const quer = W > H;
   const spalten = quer ? 2 : 1, b = quer ? 560 : 720, gap = 28;
@@ -1308,7 +1310,7 @@ function zeichnePlay() {
   const seiten = [];
   let seite = null, spalte = 0, belegt = 0;
   const neueSeite = () => { seite = { spalten: Array.from({ length: spalten }, () => []) }; seiten.push(seite); spalte = 0; belegt = 0; };
-  const platz = () => hoehe - reserve - (seiten.length === 1 ? kopfH : 0);
+  const platz = () => hoehe - reserve - (seiten.length === 1 ? kopfH : FOLGESEITE_OBEN / sc);
   neueSeite();
   hs.forEach((h, i) => {
     if (belegt + h > platz() && seite.spalten[spalte].length) {
@@ -1322,6 +1324,7 @@ function zeichnePlay() {
   const akt = seiten[play.seite];
   const html = (play.seite === 0 ? kopf : '') + `<div class="play-spalten">` +
     akt.spalten.map(sp => `<div class="play-spalte" style="width:${b}px">${sp.map(i => teile[i]).join('')}</div>`).join('') + `</div>`;
+  F.style.paddingTop = play.seite > 0 ? (8 + FOLGESEITE_OBEN) + 'px' : '';
   F.innerHTML = `<div class="blatt play-blatt" style="width:${breite}px; zoom:${sc.toFixed(4)}">${html}</div>`;
 
   // Hinweis unten rechts

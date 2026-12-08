@@ -212,6 +212,12 @@
   .play-hinweis { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 1;
     background: rgba(43,76,126,.92); color: #fff; font-size: 15px; font-weight: bold; padding: 7px 14px; border-radius: 18px; pointer-events: none; }
   .play-hinweis:empty { display: none; }
+  .pedaltest { position: fixed; inset: 0; z-index: 45; background: #fff; touch-action: none; -webkit-user-select: none; user-select: none; overflow: hidden;
+    padding: 12px; padding-top: calc(12px + env(safe-area-inset-top)); }
+  .pt-kopf { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
+  .pedaltest p { color: var(--grau); line-height: 1.4; max-width: 640px; }
+  .pt-log { font-family: Menlo, monospace; font-size: 15px; line-height: 1.6; border-top: 1px solid #ddd; padding-top: 6px; }
+  .pt-log div:first-child { font-weight: bold; color: var(--akzent); }
   #playMess { position: absolute; left: -30000px; top: 0; visibility: hidden; }
 
   /* ===== Druck ===== */
@@ -233,6 +239,7 @@
 <div class="editor hidden" id="editor"></div>
 <div class="play hidden" id="play"><div class="play-flaeche" id="playFlaeche"></div><div class="play-hinweis" id="playHinweis"></div><div class="play-leiste hidden" id="playLeiste"></div></div>
 <div id="playMess" class="blatt play-blatt"></div>
+<div class="pedaltest hidden" id="pedaltest"></div>
 <input type="file" id="datei" class="hidden" accept=".json,.html,.htm,application/json,text/html" multiple>
 
 <script>
@@ -242,7 +249,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '1.9 · 06.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.0 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -539,6 +546,7 @@ function zeichneBibliothek() {
       <button class="btn primaer" data-l="neu">＋ Neuer Song</button>
       <button class="btn" data-l="import">Importieren</button>
       <button class="btn" data-l="exportalle" ${songs.length ? '' : 'disabled'}>Alles sichern</button>
+      <button class="btn" data-l="pedaltest">Pedal testen</button>
     </div>
     ${songs.length > 5 ? `<input type="search" id="suche" placeholder="Suchen …" value="${esc(suche)}">` : ''}
     ${songs.length ? liste.map(s => {
@@ -589,6 +597,7 @@ $('#ansicht').addEventListener('click', ev => {
   switch (a) {
     case 'neu': return neuerSong();
     case 'import': return $('#datei').click();
+    case 'pedaltest': return starteTest();
     case 'exportalle': return exportieren(songs, playlists, 'BassLeadsheet_Sicherung_' + new Date().toISOString().slice(0, 10) + '.json');
     case 'oeffnen': aktId = id; herkunft = plAktiv; bearbeiten = false; undo = []; return zeige();
     case 'dup': {
@@ -1220,7 +1229,7 @@ function zeige() {
 zeige();
 
 /* ---------- Play-Ansicht ---------- */
-let leisteTimer = null, wachLock = null, tStart = null;
+let leisteTimer = null, wachLock = null;
 
 function starte(ids, i, plId) {
   ids = (ids || []).filter(id => songs.some(s => s.id === id));
@@ -1363,31 +1372,94 @@ $('#playLeiste').addEventListener('click', ev => {
   if (a === 'toene') { einst.toene = !einst.toene; einstSpeichern(); zeichnePlay(); }
   zeigeLeiste();
 });
-$('#play').addEventListener('touchstart', ev => {
-  tStart = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
-}, { passive: true });
-$('#play').addEventListener('touchend', ev => {
-  if (!tStart || ev.target.closest('#playLeiste')) { tStart = null; return; }
-  const t = ev.changedTouches[0], dx = t.clientX - tStart.x, dy = t.clientY - tStart.y; tStart = null;
-  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { ev.preventDefault(); if (dx < 0) playWeiter(); else playZurueck(); }
-  else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { ev.preventDefault(); tippen(t.clientX, t.clientY); }
-});
-$('#play').addEventListener('click', ev => { if (!ev.target.closest('#playLeiste')) tippen(ev.clientX, ev.clientY); });
-/* Tippzonen: oberer Rand = Leiste, linkes Viertel = zurück, sonst = weiter */
-function tippen(x, y) {
-  if (y < window.innerHeight * 0.12) leisteUmschalten();
-  else if (x < window.innerWidth * 0.25) playZurueck();
-  else playWeiter();
+/* Eingaben im Play-Modus. Viele Bluetooth-Blätterer (z. B. Sky Turner) senden keine Tasten,
+   sondern simulieren Wischgesten oder Mausklicks – deshalb werden alle Eingabearten ausgewertet:
+   Tippen, Wischen in alle Richtungen (Finger, Stift, Maus), Mausrad und Tasten. */
+let zuletzt = 0;
+function aktion(richtung, quelle) {
+  const jetzt = Date.now();
+  if (jetzt - zuletzt < 280) return;          // doppelte Signale eines Druckes zusammenfassen
+  zuletzt = jetzt;
+  if (pedalTest) return pedalLog(quelle + ' → ' + (richtung > 0 ? 'WEITER' : richtung < 0 ? 'ZURÜCK' : 'Leiste'));
+  if (richtung > 0) playWeiter(); else if (richtung < 0) playZurueck(); else leisteUmschalten();
 }
+/* Wischen: nach links oder oben = weiter, nach rechts oder unten = zurück */
+function gesteAuswerten(x0, y0, x1, y1, quelle) {
+  const dx = x1 - x0, dy = y1 - y0, ax = Math.abs(dx), ay = Math.abs(dy);
+  if (Math.max(ax, ay) >= 40) {
+    if (ax >= ay) aktion(dx < 0 ? 1 : -1, quelle + ' wischen ' + (dx < 0 ? '←' : '→'));
+    else aktion(dy < 0 ? 1 : -1, quelle + ' wischen ' + (dy < 0 ? '↑' : '↓'));
+  } else if (ax < 15 && ay < 15) {
+    const W = window.innerWidth, H = window.innerHeight;
+    if (y1 < H * 0.12) aktion(0, quelle + ' tippen oben');
+    else aktion(x1 < W * 0.25 ? -1 : 1, quelle + (x1 < W * 0.25 ? ' tippen links' : ' tippen'));
+  }
+}
+function eingabeFlaeche(el, istAktiv) {
+  let st = null;
+  el.addEventListener('pointerdown', ev => {
+    if (!istAktiv() || ev.target.closest('#playLeiste, .pt-knopf')) return;
+    st = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, typ: ev.pointerType || '?' };
+    try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  el.addEventListener('pointerup', ev => {
+    if (!st || ev.pointerId !== st.id) return;
+    const a = st; st = null;
+    gesteAuswerten(a.x, a.y, ev.clientX, ev.clientY, a.typ);
+  });
+  el.addEventListener('pointercancel', ev => {
+    // iOS bricht simulierte Gesten manchmal ab – dann trotzdem nach der Strecke auswerten
+    if (!st || ev.pointerId !== st.id) return;
+    const a = st; st = null;
+    if (pedalTest) pedalLog('pointercancel (' + a.typ + ')');
+    gesteAuswerten(a.x, a.y, ev.clientX || a.x, ev.clientY || a.y, a.typ);
+  });
+  el.addEventListener('touchmove', ev => ev.preventDefault(), { passive: false });
+  el.addEventListener('wheel', ev => {
+    if (!istAktiv()) return;
+    ev.preventDefault();
+    const d = Math.abs(ev.deltaY) >= Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX;
+    if (Math.abs(d) >= 4) aktion(d > 0 ? 1 : -1, 'Mausrad ' + (d > 0 ? '↓' : '↑'));
+  }, { passive: false });
+}
+eingabeFlaeche($('#play'), () => !!play);
 
-/* Bluetooth-Pedale senden Pfeiltasten, Bild auf/ab oder Leertaste */
+/* Tasten: Pfeile, Bild auf/ab, Leertaste, Enter, Medientasten (auch über keyCode für ältere Geräte) */
+const TASTE_WEITER = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Spacebar', 'Enter', 'MediaTrackNext', 'MediaPlayPause', 'MediaFastForward'];
+const TASTE_ZURUECK = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'MediaTrackPrevious', 'MediaRewind'];
+const CODE_WEITER = [39, 40, 34, 32, 13, 176, 179];
+const CODE_ZURUECK = [37, 38, 33, 8, 177];
 document.addEventListener('keydown', ev => {
-  if (!play) return;
-  const k = ev.key;
-  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { ev.preventDefault(); playWeiter(); }
-  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { ev.preventDefault(); playZurueck(); }
-  else if (k === 'Escape') beendePlay();
+  if (pedalTest) { ev.preventDefault(); pedalLog(`Taste: key="${ev.key}" code="${ev.code}" keyCode=${ev.keyCode}`); }
+  if (!play && !pedalTest) return;
+  const k = ev.key, c = ev.keyCode;
+  if (TASTE_WEITER.includes(k) || CODE_WEITER.includes(c)) { ev.preventDefault(); aktion(1, 'Taste ' + (k || c)); }
+  else if (TASTE_ZURUECK.includes(k) || CODE_ZURUECK.includes(c)) { ev.preventDefault(); aktion(-1, 'Taste ' + (k || c)); }
+  else if (k === 'Escape' && play) beendePlay();
 });
+
+/* ---------- Pedal-Test: zeigt an, was ein Blätterer an die App sendet ---------- */
+let pedalTest = false;
+function pedalLog(t) {
+  const L = $('#ptLog'); if (!L) return;
+  const z = document.createElement('div');
+  z.textContent = new Date().toLocaleTimeString('de-DE') + '  ' + t;
+  L.prepend(z); while (L.children.length > 40) L.lastChild.remove();
+}
+function starteTest() {
+  pedalTest = true; zuletzt = 0;
+  const T = $('#pedaltest'); T.classList.remove('hidden');
+  T.innerHTML = `<div class="pt-kopf"><b>Pedal-Test</b><button class="btn pt-knopf" data-t="zu">Schließen</button></div>
+    <p>Drücke nacheinander jede Taste des Blätterers – in jedem Modus. Hier erscheint, was ankommt und was die App daraus macht.
+    Erscheint bei einem Druck <b>nichts</b>, sendet der Modus etwas, das eine Web-App nicht empfangen kann (z. B. Lautstärke-Tasten).</p>
+    <div id="ptLog" class="pt-log"></div>`;
+  document.documentElement.style.overflow = 'hidden';
+}
+$('#pedaltest').addEventListener('click', ev => {
+  if (ev.target.closest('[data-t="zu"]')) { pedalTest = false; $('#pedaltest').classList.add('hidden'); document.documentElement.style.overflow = ''; }
+});
+eingabeFlaeche($('#pedaltest'), () => pedalTest);
+
 let groesseTimer = null;
 window.addEventListener('resize', () => { if (play) { clearTimeout(groesseTimer); groesseTimer = setTimeout(zeichnePlay, 150); } });
 

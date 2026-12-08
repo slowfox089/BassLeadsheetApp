@@ -29,8 +29,9 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
 ## Play-Modus (▶)
 - Der Song wird im Vollbild immer auf die volle Bildschirmbreite skaliert: im Hochformat einspaltig, im Querformat zweispaltig.
 - Ist ein Song länger als eine Seite, verteilt die App ihn an den Grenzen der Song-Teile auf mehrere Seiten. Unten rechts steht dann „Seite 1/2 · weiter ▸“.
-- **Weiter**: Tipp auf das Leadsheet, Pedal (Pfeil rechts/unten, Bild ab, Leertaste) oder Wischen nach links. Erst kommen die weiteren Seiten, danach der nächste Song der Playlist. Auf der letzten Seite zeigt der Hinweis den nächsten Song an.
-- **Zurück**: Tipp ins linke Viertel des Bildschirms, Pedal (Pfeil links/oben, Bild auf) oder Wischen nach rechts.
+- **Weiter**: Tipp auf das Leadsheet, Pedal (Pfeil rechts/unten, Bild ab, Leertaste) oder Wischen nach links bzw. oben. Erst kommen die weiteren Seiten, danach der nächste Song der Playlist. Auf der letzten Seite zeigt der Hinweis den nächsten Song an.
+- **Zurück**: Tipp ins linke Viertel des Bildschirms, Pedal (Pfeil links/oben, Bild auf) oder Wischen nach rechts bzw. unten.
+- **Blätterer/Pedale**: Die App versteht Tasten (Pfeile, Bild auf/ab, Leertaste, Enter), simulierte Wischgesten und Klicks sowie das Mausrad. Mit **„Pedal testen“** in der Bibliothek siehst du, was dein Gerät in welchem Modus sendet. Erscheint bei einem Druck nichts, kann eine Web-App dieses Signal nicht empfangen (z. B. Lautstärke-Tasten) – dann einen anderen Modus wählen. Modi, die vom unteren Bildschirmrand nach oben wischen, schicken das iPad zum Home-Bildschirm; die sind ungeeignet.
 - **Tipp an den oberen Rand** blendet für ein paar Sekunden die Leiste mit „‹ Zurück“, ◀ ▶ (Song wechseln) und „♪ Töne“ ein.
 - Während des Play-Modus bleibt der Bildschirm an.
 
@@ -56,6 +57,7 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
     „Grundton“ übernimmt den Grundton des Akkords.
   - **Grundton-Achtel/-Viertel**: füllt den Takt in einem Schritt.
   - **Kopieren / Einfügen**: kopiert einen Takt mit Akkord und Rhythmus.
+  - **＋ Takt davor / danach**: fügt neben dem gewählten Takt einen neuen Takt mit demselben Akkord ein.
   - **Platzhalter**: macht den Takt zu einem leeren Kästchen, z. B. für ein Intro „nach Gehör“.
   - Die Statuszeile zeigt, ob der Takt voll ist, noch Platz hat oder zu lang ist. Ein zu langer Takt ist im Blatt rot umrandet.
   - Mit ◀ und ▶ wechselst du zum vorigen oder nächsten Takt, ↶ macht den letzten Schritt rückgängig.

@@ -30,6 +30,9 @@
     --grau:   #555555;
     --akzent: #2B4C7E;
     --auswahl:#1E6FD9;
+    /* Platz für die iPad-Fensterknöpfe (●●●) oben links */
+    --fk-links: 96px;
+    --fk-oben: 40px;
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -48,7 +51,7 @@
   .topbar {
     position: sticky; top: 0; z-index: 20;
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-    padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top));
+    padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); padding-left: calc(10px + var(--fk-links));
     background: #f7f7f7; border-bottom: 1px solid #ddd;
   }
   .topbar .titel { font-weight: bold; font-size: 17px; flex: 1; min-width: 80px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -206,7 +209,7 @@
   .play-spalten { display: flex; gap: 28px; align-items: flex-start; }
   .play-spalte { flex: none; }
   .play-leiste { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 8px;
-    padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top));
+    padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); padding-left: calc(10px + var(--fk-links));
     background: rgba(247,247,247,.97); border-bottom: 1px solid #ccc; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
   .play-leiste .titel { flex: 1; text-align: center; font-weight: bold; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .play-hinweis { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 1;
@@ -214,7 +217,7 @@
   .play-hinweis:empty { display: none; }
   .pedaltest { position: fixed; inset: 0; z-index: 45; background: #fff; touch-action: none; -webkit-user-select: none; user-select: none; overflow: hidden;
     padding: 12px; padding-top: calc(12px + env(safe-area-inset-top)); }
-  .pt-kopf { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
+  .pt-kopf { padding-left: var(--fk-links); display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
   .pedaltest p { color: var(--grau); line-height: 1.4; max-width: 640px; }
   .pt-log { font-family: Menlo, monospace; font-size: 15px; line-height: 1.6; border-top: 1px solid #ddd; padding-top: 6px; }
   .pt-log div:first-child { font-weight: bold; color: var(--akzent); }
@@ -251,7 +254,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.3 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.4 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -1283,7 +1286,7 @@ document.addEventListener('visibilitychange', () => { if (play && document.visib
    Hochformat = 1 Spalte, Querformat = 2 Spalten. Passt er nicht auf eine Seite,
    wird an den Grenzen der Song-Teile auf mehrere Seiten verteilt (blättern per Tipp oder Pedal). */
 const HINWEIS_H = 40;   // Platz unten für den Hinweis „weiter“ (Bildschirm-Pixel)
-const FOLGESEITE_OBEN = 40;   // Folgeseiten beginnen tiefer, damit die iPad-Fensterknöpfe (●●●) oben links nichts verdecken
+const FENSTER_OBEN = 40;   // alle Seiten beginnen tiefer, damit die iPad-Fensterknöpfe (●●●) oben links nichts verdecken
 function zeichnePlay() {
   if (!play) return;
   const s = songs.find(x => x.id === play.ids[play.i]);
@@ -1310,7 +1313,7 @@ function zeichnePlay() {
   const seiten = [];
   let seite = null, spalte = 0, belegt = 0;
   const neueSeite = () => { seite = { spalten: Array.from({ length: spalten }, () => []) }; seiten.push(seite); spalte = 0; belegt = 0; };
-  const platz = () => hoehe - reserve - (seiten.length === 1 ? kopfH : FOLGESEITE_OBEN / sc);
+  const platz = () => hoehe - reserve - FENSTER_OBEN / sc - (seiten.length === 1 ? kopfH : 0);
   neueSeite();
   hs.forEach((h, i) => {
     if (belegt + h > platz() && seite.spalten[spalte].length) {
@@ -1324,7 +1327,7 @@ function zeichnePlay() {
   const akt = seiten[play.seite];
   const html = (play.seite === 0 ? kopf : '') + `<div class="play-spalten">` +
     akt.spalten.map(sp => `<div class="play-spalte" style="width:${b}px">${sp.map(i => teile[i]).join('')}</div>`).join('') + `</div>`;
-  F.style.paddingTop = play.seite > 0 ? (8 + FOLGESEITE_OBEN) + 'px' : '';
+  F.style.paddingTop = (8 + FENSTER_OBEN) + 'px';
   F.innerHTML = `<div class="blatt play-blatt" style="width:${breite}px; zoom:${sc.toFixed(4)}">${html}</div>`;
 
   // Hinweis unten rechts

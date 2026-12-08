@@ -251,7 +251,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.1 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.2 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -1240,10 +1240,13 @@ function starte(ids, i, plId) {
   play = { ids, i: Math.max(0, Math.min(i || 0, ids.length - 1)), plId: plId || null, seite: 0, seiten: 1 };
   $('#play').classList.remove('hidden');
   document.documentElement.style.overflow = 'hidden';
-  const el = document.documentElement;
+  tastenFokus();                              // sofort, solange der Tipp als Nutzeraktion gilt
+  // Vollbild nur am Computer: Auf dem iPad sperrt der Vollbildmodus Tastatur-Eingaben (Pedale);
+  // die Home-Bildschirm-App läuft dort ohnehin randlos.
+  const el = document.documentElement, tablet = navigator.maxTouchPoints > 1 || 'ontouchstart' in window;
   try {
     const r = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (r && !(document.fullscreenElement || document.webkitFullscreenElement)) { const pr = r.call(el); if (pr && pr.catch) pr.catch(() => {}); }
+    if (!tablet && r && !(document.fullscreenElement || document.webkitFullscreenElement)) { const pr = r.call(el); if (pr && pr.catch) pr.catch(() => {}); }
   } catch (e) {}
   wachHalten();
   zeichnePlay();
@@ -1391,7 +1394,7 @@ function tastenFokus() {
 function tastenFokusWeg() { const f = $('#tastenFang'); if (document.activeElement === f) f.blur(); }
 function aktion(richtung, quelle) {
   const jetzt = Date.now();
-  if (jetzt - zuletzt < 280) return;          // doppelte Signale eines Druckes zusammenfassen
+  if (jetzt - zuletzt < 400) return;          // doppelte Signale eines Druckes zusammenfassen
   zuletzt = jetzt;
   if (pedalTest) return pedalLog(quelle + ' → ' + (richtung > 0 ? 'WEITER' : richtung < 0 ? 'ZURÜCK' : 'Leiste'));
   if (richtung > 0) playWeiter(); else if (richtung < 0) playZurueck(); else leisteUmschalten();
@@ -1429,6 +1432,20 @@ function eingabeFlaeche(el, istAktiv) {
     gesteAuswerten(a.x, a.y, ev.clientX || a.x, ev.clientY || a.y, a.typ);
   });
   el.addEventListener('touchmove', ev => ev.preventDefault(), { passive: false });
+  // Manche Blätterer (z. B. Sky Turner) bewegen nur den Mauszeiger, ohne zu klicken.
+  // Eine schnelle, deutliche Bewegung (ohne gedrückte Taste) wird deshalb als Blättern gewertet.
+  let mz = null;
+  el.addEventListener('pointermove', ev => {
+    if (!istAktiv() || ev.pointerType !== 'mouse' || ev.buttons) return;
+    const t = performance.now();
+    if (!mz || t - mz.t > 350) mz = { x: ev.clientX, y: ev.clientY, t };
+    const dx = ev.clientX - mz.x, dy = ev.clientY - mz.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 60) {
+      mz = null;
+      if (Math.abs(dy) >= Math.abs(dx)) aktion(dy > 0 ? 1 : -1, 'Mauszeiger ' + (dy > 0 ? '↓' : '↑'));
+      else aktion(dx > 0 ? 1 : -1, 'Mauszeiger ' + (dx > 0 ? '→' : '←'));
+    }
+  });
   el.addEventListener('wheel', ev => {
     if (!istAktiv()) return;
     ev.preventDefault();
@@ -1437,6 +1454,8 @@ function eingabeFlaeche(el, istAktiv) {
   }, { passive: false });
 }
 eingabeFlaeche($('#play'), () => !!play);
+$('#play').addEventListener('click', () => tastenFokus());
+$('#pedaltest').addEventListener('click', () => tastenFokus());
 
 /* Tasten: Pfeile, Bild auf/ab, Leertaste, Enter, Medientasten (auch über keyCode für ältere Geräte) */
 const TASTE_WEITER = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Spacebar', 'Enter', 'MediaTrackNext', 'MediaPlayPause', 'MediaFastForward'];

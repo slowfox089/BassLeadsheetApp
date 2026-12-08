@@ -218,6 +218,7 @@
   .pedaltest p { color: var(--grau); line-height: 1.4; max-width: 640px; }
   .pt-log { font-family: Menlo, monospace; font-size: 15px; line-height: 1.6; border-top: 1px solid #ddd; padding-top: 6px; }
   .pt-log div:first-child { font-weight: bold; color: var(--akzent); }
+  .tastenfang { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; z-index: -1; caret-color: transparent; }
   #playMess { position: absolute; left: -30000px; top: 0; visibility: hidden; }
 
   /* ===== Druck ===== */
@@ -240,6 +241,7 @@
 <div class="play hidden" id="play"><div class="play-flaeche" id="playFlaeche"></div><div class="play-hinweis" id="playHinweis"></div><div class="play-leiste hidden" id="playLeiste"></div></div>
 <div id="playMess" class="blatt play-blatt"></div>
 <div class="pedaltest hidden" id="pedaltest"></div>
+<input id="tastenFang" class="tastenfang" type="text" readonly inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-hidden="true" tabindex="-1">
 <input type="file" id="datei" class="hidden" accept=".json,.html,.htm,application/json,text/html" multiple>
 
 <script>
@@ -249,7 +251,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.0 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.1 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -1246,6 +1248,7 @@ function starte(ids, i, plId) {
   wachHalten();
   zeichnePlay();
   zeigeLeiste();
+  tastenFokus();
 }
 function starteAusSong() {
   const s = song(); if (!s) return;
@@ -1257,6 +1260,7 @@ function beendePlay() {
   if (!play) return;
   const id = play.ids[play.i];
   play = null;
+  tastenFokusWeg();
   clearTimeout(leisteTimer);
   $('#play').classList.add('hidden'); $('#playLeiste').classList.add('hidden'); $('#playFlaeche').innerHTML = ''; $('#playHinweis').textContent = '';
   document.documentElement.style.overflow = '';
@@ -1371,11 +1375,20 @@ $('#playLeiste').addEventListener('click', ev => {
   if (a === 'nach') playWechsel(1);
   if (a === 'toene') { einst.toene = !einst.toene; einstSpeichern(); zeichnePlay(); }
   zeigeLeiste();
+  tastenFokus();
 });
 /* Eingaben im Play-Modus. Viele Bluetooth-Blätterer (z. B. Sky Turner) senden keine Tasten,
    sondern simulieren Wischgesten oder Mausklicks – deshalb werden alle Eingabearten ausgewertet:
    Tippen, Wischen in alle Richtungen (Finger, Stift, Maus), Mausrad und Tasten. */
 let zuletzt = 0;
+/* iPadOS gibt Tasten einer Bluetooth-Tastatur (Pedal im Tastaturmodus) nicht immer an die Seite weiter,
+   solange nichts fokussiert ist. Deshalb hält ein unsichtbares Feld den Tastatur-Fokus. */
+function tastenFokus() {
+  if (!play && !pedalTest) return;
+  const f = $('#tastenFang');
+  try { if (document.activeElement !== f) f.focus({ preventScroll: true }); } catch (e) {}
+}
+function tastenFokusWeg() { const f = $('#tastenFang'); if (document.activeElement === f) f.blur(); }
 function aktion(richtung, quelle) {
   const jetzt = Date.now();
   if (jetzt - zuletzt < 280) return;          // doppelte Signale eines Druckes zusammenfassen
@@ -1406,6 +1419,7 @@ function eingabeFlaeche(el, istAktiv) {
     if (!st || ev.pointerId !== st.id) return;
     const a = st; st = null;
     gesteAuswerten(a.x, a.y, ev.clientX, ev.clientY, a.typ);
+    tastenFokus();
   });
   el.addEventListener('pointercancel', ev => {
     // iOS bricht simulierte Gesten manchmal ab – dann trotzdem nach der Strecke auswerten
@@ -1429,14 +1443,17 @@ const TASTE_WEITER = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Spacebar', 'E
 const TASTE_ZURUECK = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'MediaTrackPrevious', 'MediaRewind'];
 const CODE_WEITER = [39, 40, 34, 32, 13, 176, 179];
 const CODE_ZURUECK = [37, 38, 33, 8, 177];
-document.addEventListener('keydown', ev => {
+window.addEventListener('keydown', ev => {
   if (pedalTest) { ev.preventDefault(); pedalLog(`Taste: key="${ev.key}" code="${ev.code}" keyCode=${ev.keyCode}`); }
   if (!play && !pedalTest) return;
   const k = ev.key, c = ev.keyCode;
   if (TASTE_WEITER.includes(k) || CODE_WEITER.includes(c)) { ev.preventDefault(); aktion(1, 'Taste ' + (k || c)); }
   else if (TASTE_ZURUECK.includes(k) || CODE_ZURUECK.includes(c)) { ev.preventDefault(); aktion(-1, 'Taste ' + (k || c)); }
   else if (k === 'Escape' && play) beendePlay();
-});
+}, true);
+window.addEventListener('keyup', ev => { if (pedalTest) pedalLog(`(losgelassen: ${ev.key || ev.keyCode})`); }, true);
+$('#tastenFang').addEventListener('blur', () => { if (play || pedalTest) setTimeout(tastenFokus, 50); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(tastenFokus, 100); });
 
 /* ---------- Pedal-Test: zeigt an, was ein Blätterer an die App sendet ---------- */
 let pedalTest = false;
@@ -1454,9 +1471,11 @@ function starteTest() {
     Erscheint bei einem Druck <b>nichts</b>, sendet der Modus etwas, das eine Web-App nicht empfangen kann (z. B. Lautstärke-Tasten).</p>
     <div id="ptLog" class="pt-log"></div>`;
   document.documentElement.style.overflow = 'hidden';
+  tastenFokus();
+  pedalLog('bereit – Tastatur-Fokus ' + (document.activeElement === $('#tastenFang') ? 'aktiv' : 'NICHT aktiv (einmal auf den Bildschirm tippen)'));
 }
 $('#pedaltest').addEventListener('click', ev => {
-  if (ev.target.closest('[data-t="zu"]')) { pedalTest = false; $('#pedaltest').classList.add('hidden'); document.documentElement.style.overflow = ''; }
+  if (ev.target.closest('[data-t="zu"]')) { pedalTest = false; tastenFokusWeg(); $('#pedaltest').classList.add('hidden'); document.documentElement.style.overflow = ''; }
 });
 eingabeFlaeche($('#pedaltest'), () => pedalTest);
 

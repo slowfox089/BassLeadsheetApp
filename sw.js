@@ -1,6 +1,6 @@
 // Offline-Cache für Bass Leadsheet.
 // Bei jedem Update CACHE-Nummer erhöhen (zusammen mit VERSION in index.html).
-const CACHE = 'bass-leadsheet-v16';
+const CACHE = 'bass-leadsheet-v17';
 const DATEIEN = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

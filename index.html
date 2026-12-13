@@ -254,7 +254,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.5 · 13.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.6 · 13.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -475,10 +475,11 @@ function rhythmusSVG(takt, s, o) {
         if (e.leg === 's') {
           const auf = (tonHoehe(nx.note) ?? 0) >= (tonHoehe(e.note) ?? 0);
           h += `<line x1="${x + G.rx + 0.6}" y1="${auf ? y + 1.2 : y - 1.2}" x2="${z - G.rx - 0.6}" y2="${auf ? y - 1.2 : y + 1.2}" stroke="#000" stroke-width="0.9"/>`;
-          h += `<text x="${m}" y="${y - 5}" text-anchor="middle" font-size="4.6" font-style="italic" font-family="Helvetica, Arial, sans-serif">sl.</text>`;
+          h += `<text x="${m}" y="${y + 8.6}" text-anchor="middle" font-size="4.4" font-style="italic" font-family="Helvetica, Arial, sans-serif">sl.</text>`;
         } else {
-          h += `<path d="M${x + 1} ${y + 3} Q${m} ${y + 7.5} ${z - 1} ${y + 3}" fill="none" stroke="#000" stroke-width="0.9"/>`;
-          h += `<text x="${m}" y="${y - 5}" text-anchor="middle" font-size="5" font-weight="bold" font-family="Helvetica, Arial, sans-serif">${e.leg === 'h' ? 'H' : 'P'}</text>`;
+          // Bogen etwas flacher, Buchstabe darunter (passt auch bei Sechzehnteln zwischen die Noten)
+          h += `<path d="M${x + 1} ${y + 2.8} Q${m} ${y + 6.2} ${z - 1} ${y + 2.8}" fill="none" stroke="#000" stroke-width="0.9"/>`;
+          h += `<text x="${m}" y="${y + 9.4}" text-anchor="middle" font-size="4.4" font-weight="bold" font-family="Helvetica, Arial, sans-serif">${e.leg === 'h' ? 'H' : 'P'}</text>`;
         }
       }
       if (o.toene && e.note) h += `<text x="${x}" y="${G.tonY}" text-anchor="middle" font-size="6.6" font-weight="bold" font-family="Helvetica, Arial, sans-serif">${esc(e.note)}</text>`;

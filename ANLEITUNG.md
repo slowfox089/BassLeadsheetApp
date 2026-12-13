@@ -53,6 +53,11 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
   - **Im Rhythmus auf ein Zeichen tippen**, um es auszuwählen.
   - **Punkt, Triole, Haltebogen, Note ↔ Pause** gelten für die Auswahl.
     Nach einer Triolen-Note werden automatisch weitere Triolen eingefügt, bis die Gruppe voll ist.
+  - **Technik** (für die ausgewählte Note):
+    - **⌒ H/P**: Hammer-on oder Pull-off zur nächsten Note im Takt (Bogen mit H bzw. P). Ist die nächste Note höher, wird es automatisch H, ist sie tiefer, P. Ohne Töne wechselt jeder Tipp H → P → aus.
+    - **╱ Slide**: Rutschen zur nächsten Note (schräge Linie mit „sl.“).
+    - **✕ Dead Note**: abgedämpfte Note, x statt Notenkopf.
+    - **· Staccato**: kurz gespielt, Punkt unter dem Notenkopf.
   - **Ton**: Notenname über dem Zeichen. ♯ und ♭ ändern das Vorzeichen, `'` steht für eine Oktave höher, `''` für zwei.
     „Grundton“ übernimmt den Grundton des Akkords.
   - **Grundton-Achtel/-Viertel**: füllt den Takt in einem Schritt.

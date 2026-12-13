@@ -254,7 +254,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.4 · 08.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.5 · 13.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -369,6 +369,15 @@ const G = { W: 120, H: 40, links: 6, rechts: 4, tonY: 7, hals: 13, y: 30, rx: 3,
 function kopfSVG(x, y, hohl) {
   return `<ellipse cx="${x}" cy="${y}" rx="${G.rx}" ry="${G.ry}" transform="rotate(-20 ${x} ${y})" ${hohl ? 'fill="#fff" stroke="#000" stroke-width="1"' : 'fill="#000"'}/>`;
 }
+function deadSVG(x, y) {   // abgedämpfte Note: x statt Notenkopf
+  return `<path d="M${x - 2.6} ${y - 2.4} L${x + 2.6} ${y + 2.4} M${x - 2.6} ${y + 2.4} L${x + 2.6} ${y - 2.4}" stroke="#000" stroke-width="1.1" stroke-linecap="round"/>`;
+}
+/* Tonhöhe für Hammer-on/Pull-off: Bass-Lage ab E (E F G A B C D), ' = Oktave höher */
+function tonHoehe(n) {
+  const m = String(n || '').match(/^([A-H])([#b]?)('*)$/); if (!m) return null;
+  const basis = { E: 0, F: 1, G: 3, A: 5, B: 7, H: 7, C: 8, D: 10 }[m[1]];
+  return basis + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * m[3].length;
+}
 function halsSVG(sx, y, oben) { return `<line x1="${sx}" y1="${y - 0.5}" x2="${sx}" y2="${oben}" stroke="#000" stroke-width="0.9"/>`; }
 function faehnchenSVG(sx, oben, n) {
   let p = '';
@@ -450,13 +459,27 @@ function rhythmusSVG(takt, s, o) {
       h += pauseSVG(x, y, e.dur);
       if (e.dot) h += `<circle cx="${x + 3.8}" cy="${y - 3}" r="0.9" fill="#000"/>`;
     } else {
-      h += kopfSVG(x, y, e.dur <= 2);
+      h += e.dead ? deadSVG(x, y) : kopfSVG(x, y, e.dur <= 2);
       if (e.dur >= 2) h += halsSVG(sx(i), y, G.hals);
       if (e.dur >= 8 && !inBalken.has(i)) h += faehnchenSVG(sx(i), G.hals, e.dur === 16 ? 2 : 1);
       if (e.dot) h += `<circle cx="${x + G.rx + 2.3}" cy="${y - 1}" r="0.9" fill="#000"/>`;
       if (e.tie) {
         const z = i + 1 < ev.length ? xs[i + 1] - 1 : G.W;
         h += `<path d="M${x + 1} ${y + 3} Q${(x + z) / 2} ${y + 7.5} ${z} ${y + 3}" fill="none" stroke="#000" stroke-width="0.9"/>`;
+      }
+      if (e.stacc) h += `<circle cx="${x}" cy="${y + 4.6}" r="0.85" fill="#000"/>`;
+      // Hammer-on / Pull-off (Bogen + H/P) und Slide (Linie + sl.) zur nächsten Note im Takt
+      const nx = ev[i + 1];
+      if (e.leg && nx && !nx.rest) {
+        const z = xs[i + 1], m = (x + z) / 2;
+        if (e.leg === 's') {
+          const auf = (tonHoehe(nx.note) ?? 0) >= (tonHoehe(e.note) ?? 0);
+          h += `<line x1="${x + G.rx + 0.6}" y1="${auf ? y + 1.2 : y - 1.2}" x2="${z - G.rx - 0.6}" y2="${auf ? y - 1.2 : y + 1.2}" stroke="#000" stroke-width="0.9"/>`;
+          h += `<text x="${m}" y="${y - 5}" text-anchor="middle" font-size="4.6" font-style="italic" font-family="Helvetica, Arial, sans-serif">sl.</text>`;
+        } else {
+          h += `<path d="M${x + 1} ${y + 3} Q${m} ${y + 7.5} ${z - 1} ${y + 3}" fill="none" stroke="#000" stroke-width="0.9"/>`;
+          h += `<text x="${m}" y="${y - 5}" text-anchor="middle" font-size="5" font-weight="bold" font-family="Helvetica, Arial, sans-serif">${e.leg === 'h' ? 'H' : 'P'}</text>`;
+        }
       }
       if (o.toene && e.note) h += `<text x="${x}" y="${G.tonY}" text-anchor="middle" font-size="6.6" font-weight="bold" font-family="Helvetica, Arial, sans-serif">${esc(e.note)}</text>`;
     }
@@ -882,6 +905,8 @@ function zeichneEditor() {
   const ev = t.events || (t.events = []);
   if (auswahl.ei != null && auswahl.ei >= ev.length) auswahl.ei = ev.length ? ev.length - 1 : null;
   const e = auswahl.ei != null ? ev[auswahl.ei] : null;
+  const nachEv = e ? ev[auswahl.ei + 1] : null;
+  const legMoeglich = !!(e && !e.rest && nachEv && !nachEv.rest);
   let status, kl;
   if (t.leer) { status = 'Platzhalter-Takt (leeres Kästchen)'; kl = 'frei'; }
   else if (Math.abs(A.summe - A.kap) < 0.01) { status = 'Takt voll ✓'; kl = 'ok'; }
@@ -907,7 +932,7 @@ function zeichneEditor() {
       ${akkorde.map(a => `<button class="chip" data-e="chip" data-v="${esc(a)}">${esc(a)}</button>`).join('')}
     </div>
     <div class="ed-vorschau" id="edVorschau">${rhythmusSVG(t, s, { toene: true, sel: auswahl.ei, tippen: true, bogenRein: rein })}</div>
-    <div class="ed-status ${kl}">${status}${e ? ` · ausgewählt: ${e.rest ? 'Pause' : 'Note'} ${WERTNAME[e.dur]}${e.dot ? ' punktiert' : ''}${e.triplet ? ' (Triole)' : ''}${e.note ? ' – ' + esc(e.note) : ''}` : ''}</div>
+    <div class="ed-status ${kl}">${status}${e ? ` · ausgewählt: ${e.rest ? 'Pause' : 'Note'} ${WERTNAME[e.dur]}${e.dot ? ' punktiert' : ''}${e.triplet ? ' (Triole)' : ''}${e.dead ? ', Dead Note' : ''}${e.stacc ? ', staccato' : ''}${e.leg ? ', ' + { h: 'Hammer-on', p: 'Pull-off', s: 'Slide' }[e.leg] + ' zur nächsten' : ''}${e.note ? ' – ' + esc(e.note) : ''}` : ''}</div>
 
     <div class="ed-zeile"><span class="lbl">Notenwert</span>
       <span class="seg"><button data-e="modus" data-v="neu" class="${edModus === 'neu' ? 'an' : ''}">Einfügen</button><button data-e="modus" data-v="aendern" class="${edModus === 'aendern' ? 'an' : ''}">Auswahl ändern</button></span>
@@ -920,6 +945,12 @@ function zeichneEditor() {
       <button class="btn ${e && e.tie ? 'an' : ''}" data-e="bogen" ${e && !e.rest ? '' : 'disabled'}>‿ Haltebogen</button>
       <button class="btn" data-e="np" ${e ? '' : 'disabled'}>Note ↔ Pause</button>
       <button class="btn gefahr" data-e="loeschen" ${e ? '' : 'disabled'}>⌫ Löschen</button>
+    </div>
+    <div class="ed-zeile"><span class="lbl">Technik</span>
+      <button class="btn ${e && (e.leg === 'h' || e.leg === 'p') ? 'an' : ''}" data-e="hp" ${legMoeglich ? '' : 'disabled'} title="Hammer-on / Pull-off zur nächsten Note">⌒ H/P</button>
+      <button class="btn ${e && e.leg === 's' ? 'an' : ''}" data-e="slide" ${legMoeglich ? '' : 'disabled'} title="Slide zur nächsten Note">╱ Slide</button>
+      <button class="btn ${e && e.dead ? 'an' : ''}" data-e="dead" ${e && !e.rest ? '' : 'disabled'} title="Abgedämpfte Note">✕ Dead Note</button>
+      <button class="btn ${e && e.stacc ? 'an' : ''}" data-e="stacc" ${e && !e.rest ? '' : 'disabled'} title="Kurz gespielt">· Staccato</button>
     </div>
     <div class="ed-zeile"><span class="lbl">Ton</span>
       ${['E', 'F', 'G', 'A', 'B', 'C', 'D'].map(n => `<button class="btn ton" data-e="ton" data-v="${n}" ${e && !e.rest ? '' : 'disabled'}>${n}</button>`).join('')}
@@ -984,8 +1015,18 @@ $('#editor').addEventListener('click', ev => {
     }
     case 'punkt': return aendern(() => { e.dot = !e.dot; });
     case 'triole': return aendern(() => { e.triplet = !e.triplet; });
-    case 'bogen': return aendern(() => { e.tie = !e.tie; });
-    case 'np': return aendern(() => { e.rest = !e.rest; if (e.rest) e.tie = false; });
+    case 'bogen': return aendern(() => { e.tie = !e.tie; if (e.tie) delete e.leg; });
+    case 'np': return aendern(() => { e.rest = !e.rest; if (e.rest) { e.tie = false; delete e.leg; delete e.dead; delete e.stacc; } });
+    case 'hp': return aendern(() => {
+      // Ist die nächste Note höher: Hammer-on, tiefer: Pull-off. Ohne Töne: H → P → aus
+      const a = tonHoehe(e.note), z = tonHoehe((ev_[auswahl.ei + 1] || {}).note);
+      if (a != null && z != null && a !== z) { if (e.leg === 'h' || e.leg === 'p') delete e.leg; else e.leg = z > a ? 'h' : 'p'; }
+      else e.leg = e.leg === 'h' ? 'p' : e.leg === 'p' ? undefined : 'h';
+      if (!e.leg) delete e.leg; else e.tie = false;
+    });
+    case 'slide': return aendern(() => { if (e.leg === 's') delete e.leg; else { e.leg = 's'; e.tie = false; } });
+    case 'dead': return aendern(() => { e.dead = !e.dead; if (!e.dead) delete e.dead; });
+    case 'stacc': return aendern(() => { e.stacc = !e.stacc; if (!e.stacc) delete e.stacc; });
     case 'loeschen': return aendern(() => { ev_.splice(auswahl.ei, 1); auswahl.ei = auswahl.ei > 0 ? auswahl.ei - 1 : (ev_.length ? 0 : null); });
     case 'ton': return aendern(() => { e.note = b.dataset.v; });
     case 'vz': return aendern(() => {

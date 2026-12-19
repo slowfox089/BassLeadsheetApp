@@ -34,7 +34,9 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
 
 ## Play-Modus (▶)
 - Der Song wird im Vollbild immer auf die volle Bildschirmbreite skaliert: im Hochformat einspaltig, im Querformat zweispaltig.
-- Ist ein Song länger als eine Seite, verteilt die App ihn an den Grenzen der Song-Teile auf mehrere Seiten. Unten rechts steht dann „Seite 1/2 · weiter ▸“.
+- Im Play-Modus sind die Takte etwas kompakter (gleiche Notengröße, weniger Leerraum), damit mehr auf eine Seite passt.
+- Ist ein Song länger als eine Seite, verteilt die App ihn zeilenweise auf mehrere Seiten. Ein langer Teil geht dabei in der nächsten Spalte bzw. auf der nächsten Seite weiter und heißt dort z. B. „VERSE 1 (Forts.)“. Unten rechts steht dann „Seite 1/2 · weiter ▸“.
+- **Halbseiten-Blättern**: Der erste Druck auf „weiter“ zeigt oben schon den Anfang der nächsten Seite, unten bleibt der Rest der aktuellen Seite stehen (gestrichelte Linie „▲ geht oben weiter“). Der zweite Druck zeigt die nächste Seite komplett. „Zurück“ macht das halbe Blättern rückgängig.
 - **Weiter**: Tipp auf das Leadsheet, Pedal (Pfeil rechts/unten, Bild ab, Leertaste) oder Wischen nach links bzw. oben. Erst kommen die weiteren Seiten, danach der nächste Song der Playlist. Auf der letzten Seite zeigt der Hinweis den nächsten Song an.
 - **Zurück**: Tipp ins linke Viertel des Bildschirms, Pedal (Pfeil links/oben, Bild auf) oder Wischen nach rechts bzw. unten.
 - **Blätterer/Pedale**: Die App versteht Tasten (Pfeile, Bild auf/ab, Leertaste, Enter), simulierte Wischgesten und Klicks sowie das Mausrad. Mit **„Pedal testen“** in der Bibliothek siehst du, was dein Gerät in welchem Modus sendet. Erscheint bei einem Druck nichts, kann eine Web-App dieses Signal nicht empfangen (z. B. Lautstärke-Tasten) – dann einen anderen Modus wählen. Modi, die vom unteren Bildschirmrand nach oben wischen, schicken das iPad zum Home-Bildschirm; die sind ungeeignet.

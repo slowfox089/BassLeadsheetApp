@@ -16,9 +16,9 @@ Die App funktioniert offline am iPad. Alle Daten liegen nur auf dem Gerät.
     - Bisherige Leadsheet-HTML-Dateien: Die App übernimmt Akkorde, Ablauf und Spielmuster und wandelt sie in Rhythmus um.
     - Sicherungen (.json), auch mit Playlists.
     - Bass-Tabs von Ultimate Guitar (.pdf, PDF-Export eines Tabs):
-      - Übernommen werden Tab-Töne, Rhythmus, Pausen, Haltebögen, Slides, Abschnitte, Tempo und Taktart.
+      - Übernommen werden Tab-Töne, Rhythmus (auch Triolen, punktierte Noten und Halbe), Pausen, Mehrtaktpausen, Dead Notes (X), Haltebögen, Slides, Abschnitte, Tempo und Taktart. Eine Swing-Angabe erscheint im Untertitel („Swing-Achtel“).
       - Gleiche aufeinanderfolgende Blöcke werden zu „2x“, „3x“ usw. mit Wiederholungszeichen zusammengefasst. Das lässt sich im Dialog abschalten.
-      - Die Akkorde werden aus dem Grundton jedes Takts abgeleitet. Die Tonart (vorgeschlagen, änderbar) bestimmt Dur oder Moll, in G-Dur also z. B. A → Am, E → Em.
+      - Die Akkorde werden aus dem Grundton jedes Takts abgeleitet. Die Tonart (vorgeschlagen, änderbar) bestimmt Dur oder Moll, in G-Dur also z. B. A → Am, E → Em. Auch eine Moll-Tonart (z. B. „Fm“) wird vorgeschlagen.
       - Songtexte werden nicht übernommen. Takte mit unsicherem Rhythmus nennt die Fußzeile.
       - Beim ersten PDF-Import braucht die App einmal Internet für den PDF-Leser, danach geht es auch offline.
   - **Alles sichern**: Alle Songs und Playlists als .json speichern. Mach das regelmäßig!

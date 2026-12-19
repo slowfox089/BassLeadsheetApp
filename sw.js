@@ -1,7 +1,8 @@
 // Offline-Cache für Bass Leadsheet.
 // Bei jedem Update CACHE-Nummer erhöhen (zusammen mit VERSION in index.html).
-const CACHE = 'bass-leadsheet-v17';
-const DATEIEN = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'bass-leadsheet-v18';
+const LIB = 'bla-lib-pdfjs-6.2.108';   // pdf.js für den PDF-Import (bleibt über Updates erhalten)
+const DATEIEN = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './pdfimport.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(DATEIEN.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => null)))));
@@ -36,7 +37,13 @@ async function seite(req) {
 self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (req.method !== 'GET') return;
+  // pdf.js vom CDN: einmal laden, danach immer aus dem Cache (offline nutzbar)
+  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/pdfjs-dist@')) {
+    e.respondWith(caches.open(LIB).then(async c => (await c.match(req)) || fetch(req).then(r => { if (r && r.ok) c.put(req, r.clone()); return r; })));
+    return;
+  }
+  if (url.origin !== location.origin) return;
   if (req.mode === 'navigate' || /\/(index\.html)?$/.test(url.pathname)) { e.respondWith(seite(req)); return; }
   // Übrige Dateien (Icons, Manifest): aus dem Cache, im Hintergrund aktualisieren.
   e.respondWith(caches.open(CACHE).then(async c => {

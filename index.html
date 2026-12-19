@@ -245,7 +245,7 @@
 <div id="playMess" class="blatt play-blatt"></div>
 <div class="pedaltest hidden" id="pedaltest"></div>
 <input id="tastenFang" class="tastenfang" type="text" readonly inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-hidden="true" tabindex="-1">
-<input type="file" id="datei" class="hidden" accept=".json,.html,.htm,application/json,text/html" multiple>
+<input type="file" id="datei" class="hidden" accept=".json,.html,.htm,.pdf,application/json,text/html,application/pdf" multiple>
 
 <script>
 'use strict';
@@ -254,7 +254,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.6 · 13.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.7 · 19.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -587,7 +587,7 @@ function zeichneBibliothek() {
         <button class="btn" data-l="dup" data-id="${s.id}" title="Duplizieren">⧉</button>
         <button class="btn" data-l="export" data-id="${s.id}" title="Exportieren">⇪</button>
         <button class="btn gefahr" data-l="del" data-id="${s.id}" title="Löschen">🗑</button>
-      </div>`; }).join('') : `<div class="leer-hinweis">Noch keine Songs.<br>Lege einen neuen Song an oder importiere ein Leadsheet (.html) bzw. eine Sicherung (.json).</div>`}
+      </div>`; }).join('') : `<div class="leer-hinweis">Noch keine Songs.<br>Lege einen neuen Song an oder importiere ein Leadsheet (.html), einen Bass-Tab von Ultimate Guitar (.pdf) bzw. eine Sicherung (.json).</div>`}
     <div class="version">Bass Leadsheet · Version ${esc(VERSION)}</div>
   </div>`;
   const su = $('#suche');
@@ -1066,7 +1066,7 @@ $('#editor').addEventListener('click', ev => {
 });
 
 /* ---------- Dialoge ---------- */
-function formular(titel, felder, ok, extra) {
+function formular(titel, felder, ok, extra, abbruch) {
   const hg = document.createElement('div'); hg.className = 'dlg-hg';
   const feld = f => {
     if (f.t === 'scroll') return `<div class="scroll">${f.f.map(feld).join('')}</div>`;
@@ -1083,7 +1083,7 @@ function formular(titel, felder, ok, extra) {
   const erstes = hg.querySelector('input[type=text]'); if (erstes && !('ontouchstart' in window)) erstes.focus();
   hg.addEventListener('click', ev => {
     const b = ev.target.closest('[data-d]');
-    if (ev.target === hg || (b && b.dataset.d === 'ab')) { hg.remove(); return; }
+    if (ev.target === hg || (b && b.dataset.d === 'ab')) { hg.remove(); if (abbruch) abbruch(); return; }
     if (b && b.dataset.d === 'extra') { hg.remove(); extra.f(); return; }
     if (b && b.dataset.d === 'ok') {
       const w = {}; hg.querySelectorAll('[data-k]').forEach(i => { w[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; });
@@ -1154,7 +1154,11 @@ async function exportieren(liste, pls, name) {
 }
 
 $('#datei').addEventListener('change', async ev => {
-  const dateien = [...ev.target.files]; ev.target.value = '';
+  const alle = [...ev.target.files]; ev.target.value = '';
+  const istPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+  const pdfs = alle.filter(istPdf), dateien = alle.filter(f => !istPdf(f));
+  for (const f of pdfs) await pdfImportieren(f);
+  if (!dateien.length) return;
   let neu = 0, npl = 0, fehler = 0;
   for (const f of dateien) {
     try {
@@ -1181,6 +1185,44 @@ $('#datei').addEventListener('change', async ev => {
   meldung(`${neu} Song(s)` + (npl ? ` und ${npl} Playlist(s)` : '') + ' importiert' + (fehler ? `, ${fehler} Datei(en) nicht lesbar` : ''));
 });
 
+/* PDF-Import (Bass-Tabs aus Ultimate Guitar). pdf.js kommt beim ersten Mal aus dem Netz
+   und liegt danach im Offline-Cache (siehe sw.js). */
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/';
+let pdfjsLib = null;
+async function ladePdfjs() {
+  if (pdfjsLib) return pdfjsLib;
+  const lib = await import(PDFJS + 'pdf.min.mjs');
+  // Worker im Haupt-Thread laden (funktioniert auch offline über den Cache)
+  if (!globalThis.pdfjsWorker) globalThis.pdfjsWorker = await import(PDFJS + 'pdf.worker.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
+  return (pdfjsLib = lib);
+}
+async function pdfImportieren(f) {
+  let pdfjs, mod, r;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  meldung('PDF wird gelesen …');
+  try { [pdfjs, mod] = await Promise.all([ladePdfjs(), import('./pdfimport.js')]); }
+  catch (e) { console.error(e); alert('Der PDF-Leser konnte nicht geladen werden. Beim ersten PDF-Import wird eine Internetverbindung benötigt.'); return; }
+  try { r = await mod.pdfZuSong(pdfjs, bytes.slice()); }
+  catch (e) { console.error(e); alert(`„${f.name}“ konnte nicht gelesen werden.\n${e.message || e}\n\nUnterstützt werden Bass-Tabs aus Ultimate Guitar (PDF-Export).`); return; }
+  return new Promise(fertig => formular('PDF-Import', [
+    { k: 'titel', l: 'Titel', v: r.song.titel },
+    { k: 'interpret', l: 'Interpret', v: r.song.interpret },
+    [{ k: 'tonart', l: 'Tonart (für Dur/Moll)', v: r.info.tonart, ph: 'z. B. G oder Em' }, { k: 'bpm', l: 'BPM', t: 'number', v: r.song.bpm || '' }],
+    { k: 'zus', l: 'Gleiche Teile zusammenfassen (2x, 3x …)', t: 'cb', v: true }
+  ], async w => {
+    try {
+      if (w.tonart.trim() !== r.info.tonart || !w.zus) r = await mod.pdfZuSong(pdfjs, bytes.slice(), { tonart: w.tonart.trim(), zusammenfassen: w.zus });
+    } catch (e) { console.error(e); }
+    const s = r.song;
+    s.titel = w.titel.trim() || s.titel; s.interpret = w.interpret.trim(); s.bpm = w.bpm ? +w.bpm : '';
+    songs.push(s); speichern();
+    aktId = s.id; herkunft = null; bearbeiten = false; undo = []; zeige();
+    meldung(`„${s.titel}“ importiert: ${r.info.takte} Takte` + (r.info.unsicher.length ? `, ${r.info.unsicher.length} Takt(e) prüfen` : ''));
+    fertig();
+  }, null, fertig));
+}
+
 function ausJSON(text) {
   const d = JSON.parse(text);
   const liste = Array.isArray(d) ? d : (d.songs || [d]);
@@ -1194,7 +1236,7 @@ function ausJSON(text) {
 /* Import der bisherigen Leadsheet-HTML-Dateien (Akkorde, Ablauf, Spielmuster) */
 function ausLeadsheetHTML(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const txt = el => el ? el.textContent.replace(/ /g, ' ').replace(/\s+/g, ' ').trim() : '';
+  const txt = el => el ? el.textContent.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim() : '';
   const s = { id: uid(), titel: txt(doc.querySelector('h1')) || 'Import', interpret: '', untertitel: '', tonart: '', bpm: '', taktZ: 4, taktN: 4, teile: [], fusszeile: '', geaendert: Date.now() };
   const ut = txt(doc.querySelector('.untertitel'));
   if (ut) { const t = ut.split(/\s*·\s*/); s.interpret = t[0] || ''; s.untertitel = t.slice(1).join(' · '); }

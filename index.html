@@ -220,6 +220,8 @@
   .takt.kurz .akkord { height: 30px; line-height: 30px; font-size: 17pt; position: relative; }
   .takt.kurz .badge { position: absolute; right: 3px; bottom: 2px; font-size: 8pt; line-height: 11px; font-weight: bold; color: #fff; background: var(--akzent); border-radius: 6px; padding: 1px 4px; }
   .takt.kurz .badge.sonder { background: #B03A2E; }
+  .pause-sym { height: 0.75em; width: 1.5em; vertical-align: middle; }
+  .wdh-klammer .z-letzte .takt.kurz:last-child .badge { right: 13px; }
   .muster-zelle { margin-top: 3px; border: 1px dashed var(--rahmen); background: #fff; position: relative; padding-left: 14px; border-radius: 3px; }
   .muster-zelle b { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); font-size: 8pt; color: #fff; background: var(--akzent); border-radius: 6px; padding: 0 3px; }
   .halb-ebene { position: absolute; inset: 0; padding: 8px; display: flex; justify-content: center; align-items: flex-start; background: #fff; }
@@ -264,7 +266,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.9 · 23.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.10 · 23.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -377,6 +379,8 @@ function schlaegeText(t, s) {
 const G_NORMAL = { W: 120, H: 40, links: 6, rechts: 4, tonY: 7, hals: 13, y: 30, rx: 3, ry: 2.2 };
 const G_KOMPAKT = Object.assign({}, G_NORMAL, { H: 32, hals: 11, y: 22 });   // gleiche Notengröße, weniger Leerraum
 const G_FLACH = Object.assign({}, G_NORMAL, { H: 25, hals: 4, y: 15, tonY: -20 });  // Muster ohne Notennamen
+// Ganze Pause als Grafik (das Unicode-Notenzeichen fehlt in der iPad-Schrift)
+const PAUSE_SVG = '<svg class="pause-sym" viewBox="0 0 24 12" xmlns="http://www.w3.org/2000/svg"><line x1="1" y1="3" x2="23" y2="3" stroke="#000" stroke-width="1.4"/><rect x="7" y="3" width="10" height="5" fill="#000"/></svg>';
 let G = G_NORMAL;
 
 function kopfSVG(x, y, hohl) {
@@ -787,7 +791,7 @@ function teilHTML(s, p, pi, ed, o) {
       if (t.leer) { h += `<div class="takt leer${gew}" data-pi="${pi}" data-bi="${bi}"></div>`; continue; }
       if (o.kurz) {
         const bd = o.badge(bi), pause = (t.events || []).length && !(t.events || []).some(e => !e.rest);
-        h += `<div class="takt kurz" data-pi="${pi}" data-bi="${bi}"><div class="akkord">${esc(t.akkord) || (pause ? '𝄻' : '&nbsp;')}${bd ? `<span class="badge${bd === '♪' ? ' sonder' : ''}">${bd}</span>` : ''}</div></div>`;
+        h += `<div class="takt kurz" data-pi="${pi}" data-bi="${bi}"><div class="akkord">${esc(t.akkord) || (pause ? PAUSE_SVG : '&nbsp;')}${bd ? `<span class="badge${bd === '♪' ? ' sonder' : ''}">${bd}</span>` : ''}</div></div>`;
         continue;
       }
       const A = anordnung(t, s);

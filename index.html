@@ -215,6 +215,13 @@
   .play-hinweis { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 1;
     background: rgba(43,76,126,.92); color: #fff; font-size: 15px; font-weight: bold; padding: 7px 14px; border-radius: 18px; pointer-events: none; }
   .play-hinweis:empty { display: none; }
+  /* Kurzansicht (pro Song wählbar): nur Akkorde, Grundrhythmus als Muster A/B/C links */
+  .akkordmodus .name { width: 150px; }
+  .takt.kurz .akkord { height: 30px; line-height: 30px; font-size: 17pt; position: relative; }
+  .takt.kurz .badge { position: absolute; right: 3px; bottom: 2px; font-size: 8pt; line-height: 11px; font-weight: bold; color: #fff; background: var(--akzent); border-radius: 6px; padding: 1px 4px; }
+  .takt.kurz .badge.sonder { background: #B03A2E; }
+  .muster-zelle { margin-top: 3px; border: 1px dashed var(--rahmen); background: #fff; position: relative; padding-left: 14px; border-radius: 3px; }
+  .muster-zelle b { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); font-size: 8pt; color: #fff; background: var(--akzent); border-radius: 6px; padding: 0 3px; }
   .halb-ebene { position: absolute; inset: 0; padding: 8px; display: flex; justify-content: center; align-items: flex-start; background: #fff; }
   .halb-linie { position: absolute; left: 0; right: 0; height: 0; border-top: 3px dashed var(--akzent); z-index: 3; }
   .halb-linie span { position: absolute; right: 10px; top: -13px; background: var(--akzent); color: #fff; font-size: 12px; font-weight: bold; padding: 2px 8px; border-radius: 10px; }
@@ -257,7 +264,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.8 · 19.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.9 · 23.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -369,6 +376,7 @@ function schlaegeText(t, s) {
 /* ---------- Rhythmus-Grafik ---------- */
 const G_NORMAL = { W: 120, H: 40, links: 6, rechts: 4, tonY: 7, hals: 13, y: 30, rx: 3, ry: 2.2 };
 const G_KOMPAKT = Object.assign({}, G_NORMAL, { H: 32, hals: 11, y: 22 });   // gleiche Notengröße, weniger Leerraum
+const G_FLACH = Object.assign({}, G_NORMAL, { H: 25, hals: 4, y: 15, tonY: -20 });  // Muster ohne Notennamen
 let G = G_NORMAL;
 
 function kopfSVG(x, y, hohl) {
@@ -758,7 +766,7 @@ function teilHTML(s, p, pi, ed, o) {
   const von = o.von || 0, bis = o.bis != null ? o.bis : zeilen;          // nur Zeilen [von, bis) zeigen (Play: Teil über Spalten/Seiten verteilt)
   const name = o.forts ? o.forts + ' (Forts.)' : von > 0 ? (p.name ? p.name + ' (Forts.)' : '') : p.name;
   let h = `<section class="teil ${p.typ} ${p.klammer ? 'wdh-klammer' : ''} ${p.fortsetzung || von > 0 ? 'fortsetzung' : ''}">
-      <div class="name">${esc(name)}${p.hinweis && von === 0 ? `<em class="${p.hinweisRot ? 'rot' : ''}">${esc(p.hinweis)}</em>` : ''}
+      <div class="name">${esc(name)}${p.hinweis && von === 0 ? `<em class="${p.hinweisRot ? 'rot' : ''}">${esc(p.hinweis)}</em>` : ''}${o.muster && von === 0 ? o.muster.map(m => `<div class="muster-zelle"><b>${m.l}</b>${rhythmusSVG(m.t, s, { toene: false })}</div>`).join('') : ''}
       ${ed ? `<div class="teil-werkzeug">
           <button class="btn" data-b="teil" data-pi="${pi}" title="Teil bearbeiten">✎</button>
           <button class="btn" data-b="hoch" data-pi="${pi}" ${pi ? '' : 'disabled'} title="nach oben">↑</button>
@@ -777,6 +785,11 @@ function teilHTML(s, p, pi, ed, o) {
       if (!t) { h += `<div class="takt fueller"></div>`; continue; }
       const gew = ed && auswahl && auswahl.pi === pi && auswahl.bi === bi ? ' gewaehlt' : '';
       if (t.leer) { h += `<div class="takt leer${gew}" data-pi="${pi}" data-bi="${bi}"></div>`; continue; }
+      if (o.kurz) {
+        const bd = o.badge(bi), pause = (t.events || []).length && !(t.events || []).some(e => !e.rest);
+        h += `<div class="takt kurz" data-pi="${pi}" data-bi="${bi}"><div class="akkord">${esc(t.akkord) || (pause ? '𝄻' : '&nbsp;')}${bd ? `<span class="badge${bd === '♪' ? ' sonder' : ''}">${bd}</span>` : ''}</div></div>`;
+        continue;
+      }
       const A = anordnung(t, s);
       const vor = p.takte[bi - 1];
       const rein = !!(vor && !vor.leer && vor.events && vor.events.length && vor.events[vor.events.length - 1].tie);
@@ -789,6 +802,37 @@ function teilHTML(s, p, pi, ed, o) {
   if (ed) h += `<div class="takt-plus"><button class="btn" data-b="taktplus" data-pi="${pi}">＋ Takt</button><button class="btn" data-b="zeileplus" data-pi="${pi}">＋ 4 Takte</button></div>`;
   h += `</div><div class="wdh"></div></section>`;
   return h;
+}
+/* Kurzansicht: Grundrhythmus je Abschnitt (Teil + Fortsetzungen) bestimmen.
+   Fingerabdruck eines Takts = Folge der Notenwerte (mit Pause, Punkt, Triole, Dead Note), Tonhöhen egal.
+   Häufigster Fingerabdruck = Muster A, weitere mehrfach vorkommende = B, C; einmalige = Sonderrhythmus (♪). */
+function rhythmusSchluessel(t) { return JSON.stringify((t.events || []).map(e => [e.dur, !!e.dot, !!e.triplet, !!e.rest, !!e.dead])); }
+function kurzOptionen(s) {
+  const gruppen = [];
+  s.teile.forEach((p, pi) => { if (p.fortsetzung && gruppen.length) gruppen[gruppen.length - 1].push(pi); else gruppen.push([pi]); });
+  const opt = s.teile.map(() => ({}));
+  const spielt = t => !t.leer && (t.events || []).some(e => !e.rest);
+  gruppen.forEach(g => {
+    const zaehl = {}, beispiel = {};
+    g.forEach(pi => s.teile[pi].takte.forEach(t => {
+      if (!spielt(t)) return;
+      const r = rhythmusSchluessel(t); zaehl[r] = (zaehl[r] || 0) + 1; if (!beispiel[r]) beispiel[r] = t;
+    }));
+    const liste = Object.entries(zaehl).sort((a, b) => b[1] - a[1]).filter((x, i) => i === 0 || x[1] >= 2).slice(0, 3);
+    const buchst = {}; liste.forEach((m, i) => { buchst[m[0]] = 'ABC'[i]; });
+    const muster = liste.map((m, i) => ({ l: 'ABC'[i], t: { events: beispiel[m[0]].events.map(e => Object.assign({}, e, { note: '', tie: false, leg: undefined })) } }));
+    // Muster auf die Namensspalten der Teile verteilen (etwa ein Muster je Zeile), damit keine Lücken entstehen
+    let rest = muster.slice();
+    g.forEach((pi, j) => {
+      const p = s.teile[pi], zeilen = Math.max(1, Math.ceil(p.takte.length / PRO_ZEILE));
+      const n = j === g.length - 1 ? rest.length : Math.min(rest.length, j === 0 ? Math.max(1, zeilen - 1) : zeilen);
+      opt[pi] = {
+        kurz: true, muster: rest.splice(0, n),
+        badge: bi => { const t = p.takte[bi]; if (!spielt(t)) return ''; const b = buchst[rhythmusSchluessel(t)]; return b ? (b === 'A' ? '' : b) : '♪'; }
+      };
+    });
+  });
+  return opt;
 }
 function fussHTML(s) {
   return s.fusszeile && s.fusszeile.trim() ? `<footer>${s.fusszeile.split('\n').filter(z => z.trim()).map(z => `<p>${esc(z)}</p>`).join('')}</footer>` : '';
@@ -1106,13 +1150,15 @@ function songFelder(s) {
     { k: 'interpret', l: 'Interpret', v: s.interpret || '' },
     { k: 'untertitel', l: 'Zusatz (z. B. „Leadsheet Bass“)', v: s.untertitel || '' },
     [{ k: 'tonart', l: 'Tonart', v: s.tonart || '', ph: 'z. B. A-Dur' }, { k: 'bpm', l: 'BPM (ca.)', t: 'number', v: s.bpm || '' }],
-    [{ k: 'taktZ', l: 'Takt: Schläge', t: 'number', v: s.taktZ || 4 }, { k: 'taktN', l: 'Notenwert', t: 'select', v: String(s.taktN || 4), o: [['4', '4 (Viertel)'], ['8', '8 (Achtel)'], ['2', '2 (Halbe)']] }]
+    [{ k: 'taktZ', l: 'Takt: Schläge', t: 'number', v: s.taktZ || 4 }, { k: 'taktN', l: 'Notenwert', t: 'select', v: String(s.taktN || 4), o: [['4', '4 (Viertel)'], ['8', '8 (Achtel)'], ['2', '2 (Halbe)']] }],
+    { k: 'playAnsicht', l: 'Play-Ansicht', t: 'select', v: s.playAnsicht === 'kurz' ? 'kurz' : 'voll', o: [['voll', 'Voll – Rhythmus in jedem Takt'], ['kurz', 'Kurz – nur Akkorde + Grundrhythmus (passt auf 1 Seite)']] }
   ];
 }
 function songUebernehmen(s, w) {
   s.titel = w.titel.trim(); s.interpret = w.interpret.trim(); s.untertitel = w.untertitel.trim();
   s.tonart = w.tonart.trim(); s.bpm = w.bpm ? +w.bpm : '';
   s.taktZ = Math.max(1, Math.min(16, +w.taktZ || 4)); s.taktN = +w.taktN || 4;
+  if (w.playAnsicht === 'kurz') s.playAnsicht = 'kurz'; else delete s.playAnsicht;
 }
 function neuerSong() {
   const s = { id: uid(), titel: '', interpret: '', untertitel: 'Leadsheet Bass', tonart: '', bpm: '', taktZ: 4, taktN: 4, teile: [], fusszeile: '', geaendert: Date.now() };
@@ -1381,21 +1427,23 @@ document.addEventListener('visibilitychange', () => { if (play && document.visib
    2. Druck = die nächste Seite komplett. */
 const HINWEIS_H = 40;   // Platz unten für den Hinweis „weiter“ (Bildschirm-Pixel)
 const FENSTER_OBEN = 40;   // alle Seiten beginnen tiefer, damit die iPad-Fensterknöpfe (●●●) oben links nichts verdecken
-function playSeiten(s, W, H) {
+function playSeiten(s, W, H, faktor) {
   const M = $('#playMess');
   const quer = W > H;
   const spalten = quer ? 2 : 1, b = quer ? 560 : 720, gap = 28;
   const breite = spalten * b + (spalten - 1) * gap;
-  const sc = Math.min(W / breite, 3);
+  const sc = Math.min(W / breite, 3) * (faktor || 1);
   const hoehe = H / sc, reserve = HINWEIS_H / sc;
   const kopf = kopfHTML(s, false);
   const idx = s.teile.map((p, i) => i);
+  const kurz = s.playAnsicht === 'kurz', opt = kurz ? kurzOptionen(s) : s.teile.map(() => ({}));
+  M.classList.toggle('akkordmodus', kurz);
   const gruppenName = i => { while (i > 0 && s.teile[i].fortsetzung && !s.teile[i].name) i--; return s.teile[i].name || ''; };
 
   // Höhen messen: je Teil Gesamthöhe und Zeilenhöhen
   M.style.width = breite + 'px'; M.innerHTML = kopf;
   const kopfH = M.scrollHeight;
-  M.style.width = b + 'px'; M.innerHTML = `<div class="play-spalte" style="width:${b}px">${idx.map(i => teilHTML(s, s.teile[i], i, false)).join('')}</div>`;
+  M.style.width = b + 'px'; M.innerHTML = `<div class="play-spalte" style="width:${b}px">${idx.map(i => teilHTML(s, s.teile[i], i, false, opt[i])).join('')}</div>`;
   const secs = [...M.querySelectorAll('section.teil')];
   const mass = secs.map((el, k) => {
     const h = (k + 1 < secs.length ? secs[k + 1].offsetTop : M.scrollHeight) - el.offsetTop;
@@ -1429,9 +1477,9 @@ function playSeiten(s, W, H) {
   const html = n => {
     const akt = seiten[n];
     return (n === 0 ? kopf : '') + `<div class="play-spalten">` +
-      akt.spalten.map(sp => `<div class="play-spalte" style="width:${b}px">${sp.map((x, k) => teilHTML(s, s.teile[x.i], x.i, false, { von: x.von, bis: x.bis, forts: k === 0 && (x.von > 0 || s.teile[x.i].fortsetzung) ? gruppenName(x.i) : '' })).join('')}</div>`).join('') + `</div>`;
+      akt.spalten.map(sp => `<div class="play-spalte" style="width:${b}px">${sp.map((x, k) => teilHTML(s, s.teile[x.i], x.i, false, { ...opt[x.i], von: x.von, bis: x.bis, forts: k === 0 && (x.von > 0 || s.teile[x.i].fortsetzung) ? gruppenName(x.i) : '' })).join('')}</div>`).join('') + `</div>`;
   };
-  return { seiten, html, breite, sc };
+  return { seiten, html, breite, sc, kurz };
 }
 function zeichnePlay() {
   if (!play) return;
@@ -1439,12 +1487,15 @@ function zeichnePlay() {
   const F = $('#playFlaeche');
   F.style.paddingTop = '';
   const W = F.clientWidth - 16, H = F.clientHeight - 16;
-  G = G_KOMPAKT;                                  // im Play kompakte Takte (gleiche Notengröße, weniger Leerraum)
-  const L = playSeiten(s, W, H);
+  const kurz = s.playAnsicht === 'kurz';
+  G = kurz ? G_FLACH : G_KOMPAKT;                 // im Play kompakte Takte (gleiche Notengröße, weniger Leerraum)
+  let L = playSeiten(s, W, H);
+  // Kurzansicht: notfalls etwas verkleinern, damit der Song auf eine Seite passt
+  if (kurz) { let f = 1; while (L.seiten.length > 1 && f > 0.5) { f -= 0.02; L = playSeiten(s, W, H, f); } }
   play.seiten = L.seiten.length;
   if (play.seite < 0 || play.seite >= L.seiten.length) play.seite = play.seite < 0 ? L.seiten.length - 1 : Math.min(play.seite, L.seiten.length - 1);
   if (play.seite >= play.seiten - 1) play.halb = false;
-  const blatt = n => `<div class="blatt play-blatt" style="width:${L.breite}px; zoom:${L.sc.toFixed(4)}">${L.html(n)}</div>`;
+  const blatt = n => `<div class="blatt play-blatt${L.kurz ? ' akkordmodus' : ''}" style="width:${L.breite}px; zoom:${L.sc.toFixed(4)}">${L.html(n)}</div>`;
   F.style.paddingTop = (8 + FENSTER_OBEN) + 'px';
   if (!play.halb) F.innerHTML = blatt(play.seite);
   else {
@@ -1493,6 +1544,7 @@ function zeigeLeiste() {
     <button class="btn" data-p="vor" ${play.i ? '' : 'disabled'} title="Voriger Song">◀</button>
     <span class="titel">${play.ids.length > 1 ? (play.i + 1) + '/' + play.ids.length + ' · ' : ''}${esc(s.titel || 'Ohne Titel')}${play.seiten > 1 ? ` <small style="font-weight:normal;color:#555">S. ${play.seite + 1}/${play.seiten}</small>` : ''}${play.plId ? ` <small style="font-weight:normal;color:#555">☰ ${esc(plName(play.plId))}</small>` : ''}</span>
     <button class="btn" data-p="nach" ${play.i < play.ids.length - 1 ? '' : 'disabled'} title="Nächster Song">▶</button>
+    <button class="btn ${s.playAnsicht === 'kurz' ? 'an' : ''}" data-p="kurz" title="Ansicht für diesen Song: Kurz (nur Akkorde + Grundrhythmus) oder Voll">${s.playAnsicht === 'kurz' ? 'Kurz' : 'Voll'}</button>
     <button class="btn ${einst.toene ? 'an' : ''}" data-p="toene">♪ Töne</button>`;
   L.classList.remove('hidden');
   clearTimeout(leisteTimer); leisteTimer = setTimeout(() => L.classList.add('hidden'), 4000);
@@ -1518,6 +1570,11 @@ $('#playLeiste').addEventListener('click', ev => {
   if (a === 'vor') playWechsel(-1);
   if (a === 'nach') playWechsel(1);
   if (a === 'toene') { einst.toene = !einst.toene; einstSpeichern(); zeichnePlay(); }
+  if (a === 'kurz') {
+    const s = songs.find(x => x.id === play.ids[play.i]);
+    if (s.playAnsicht === 'kurz') delete s.playAnsicht; else s.playAnsicht = 'kurz';
+    speichern(); play.seite = 0; play.halb = false; zeichnePlay();
+  }
   zeigeLeiste();
   tastenFokus();
 });

@@ -1,6 +1,6 @@
 // Offline-Cache für Bass Leadsheet.
 // Bei jedem Update CACHE-Nummer erhöhen (zusammen mit VERSION in index.html).
-const CACHE = 'bass-leadsheet-v22';
+const CACHE = 'bass-leadsheet-v23';
 const LIB = 'bla-lib-pdfjs-6.2.108';   // pdf.js für den PDF-Import (bleibt über Updates erhalten)
 const DATEIEN = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './pdfimport.js'];
 

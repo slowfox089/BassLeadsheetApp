@@ -216,12 +216,19 @@
     background: rgba(43,76,126,.92); color: #fff; font-size: 15px; font-weight: bold; padding: 7px 14px; border-radius: 18px; pointer-events: none; }
   .play-hinweis:empty { display: none; }
   /* Kurzansicht (pro Song wählbar): nur Akkorde, Grundrhythmus als Muster A/B/C links */
-  .akkordmodus .name { width: 150px; }
-  .takt.kurz .akkord { height: 30px; line-height: 30px; font-size: 17pt; position: relative; }
+  .akkordmodus .name { width: var(--nw, 150px); }
+  .takt.kurz .akkord { height: var(--kh, 30px); line-height: var(--kh, 30px); font-size: var(--kfs, 17pt); position: relative; }
   .takt.kurz .badge { position: absolute; right: 3px; bottom: 2px; font-size: 8pt; line-height: 11px; font-weight: bold; color: #fff; background: var(--akzent); border-radius: 6px; padding: 1px 4px; }
   .takt.kurz .badge.sonder { background: #B03A2E; }
   .pause-sym { height: 0.75em; width: 1.5em; vertical-align: middle; }
   .wdh-klammer .z-letzte .takt.kurz:last-child .badge { right: 13px; }
+  .vstauch .muster-zelle .rsvg { height: var(--mh); width: auto; max-width: 100%; }
+  .spar > header { margin-bottom: 4px !important; padding-bottom: 3px; }
+  .spar h1 { font-size: 15pt; margin: 0; }
+  .spar .untertitel { font-size: 9pt; }
+  .spar .eckdaten small { display: none; }
+  .spar .teil { margin-bottom: 3px; }
+  .spar .fortsetzung { margin-top: -3px; }
   .muster-zelle { margin-top: 3px; border: 1px dashed var(--rahmen); background: #fff; position: relative; padding-left: 14px; border-radius: 3px; }
   .muster-zelle b { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); font-size: 8pt; color: #fff; background: var(--akzent); border-radius: 6px; padding: 0 3px; }
   .halb-ebene { position: absolute; inset: 0; padding: 8px; display: flex; justify-content: center; align-items: flex-start; background: #fff; }
@@ -266,7 +273,7 @@
    Daten liegen lokal im Browser (localStorage). Sicherung per Export.
    ===================================================================== */
 
-const VERSION = '2.10 · 23.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
+const VERSION = '2.11 · 23.12.2026';   // bei jedem Update zusammen mit CACHE in sw.js erhöhen
 const SPEICHER = 'bla.songs.v1';
 const EINST = 'bla.einst.v1';
 const TPW = 192;                    // Ticks pro ganzer Note
@@ -1431,17 +1438,24 @@ document.addEventListener('visibilitychange', () => { if (play && document.visib
    2. Druck = die nächste Seite komplett. */
 const HINWEIS_H = 40;   // Platz unten für den Hinweis „weiter“ (Bildschirm-Pixel)
 const FENSTER_OBEN = 40;   // alle Seiten beginnen tiefer, damit die iPad-Fensterknöpfe (●●●) oben links nichts verdecken
-function playSeiten(s, W, H, faktor) {
+function cfgVars(c) {
+  const nw = c.nw || 150; let v = `--nw:${nw}px;`;
+  if (c.v && c.v < 1) { const kh = 30 * c.v; v += `--kh:${kh.toFixed(1)}px;--kfs:${Math.min(26, 0.9 * kh).toFixed(1)}px;--mh:${Math.max(11, (nw - 14) * 25 / 120 * c.v).toFixed(1)}px;`; }
+  return v;
+}
+function cfgKlassen(c) { return (c.spar ? ' spar' : '') + (c.v && c.v < 1 ? ' vstauch' : ''); }
+function playSeiten(s, W, H, faktor, cfg) {
+  cfg = cfg || {};
   const M = $('#playMess');
   const quer = W > H;
-  const spalten = quer ? 2 : 1, b = quer ? 560 : 720, gap = 28;
+  const spalten = cfg.spalten || (quer ? 2 : 1), b = cfg.b || (quer ? 560 : 720), gap = 28;
   const breite = spalten * b + (spalten - 1) * gap;
   const sc = Math.min(W / breite, 3) * (faktor || 1);
   const hoehe = H / sc, reserve = HINWEIS_H / sc;
   const kopf = kopfHTML(s, false);
   const idx = s.teile.map((p, i) => i);
   const kurz = s.playAnsicht === 'kurz', opt = kurz ? kurzOptionen(s) : s.teile.map(() => ({}));
-  M.classList.toggle('akkordmodus', kurz);
+  M.classList.toggle('akkordmodus', kurz); M.classList.toggle('spar', !!cfg.spar); M.classList.toggle('vstauch', !!(cfg.v && cfg.v < 1)); M.style.cssText = cfgVars(cfg);
   const gruppenName = i => { while (i > 0 && s.teile[i].fortsetzung && !s.teile[i].name) i--; return s.teile[i].name || ''; };
 
   // Höhen messen: je Teil Gesamthöhe und Zeilenhöhen
@@ -1483,7 +1497,7 @@ function playSeiten(s, W, H, faktor) {
     return (n === 0 ? kopf : '') + `<div class="play-spalten">` +
       akt.spalten.map(sp => `<div class="play-spalte" style="width:${b}px">${sp.map((x, k) => teilHTML(s, s.teile[x.i], x.i, false, { ...opt[x.i], von: x.von, bis: x.bis, forts: k === 0 && (x.von > 0 || s.teile[x.i].fortsetzung) ? gruppenName(x.i) : '' })).join('')}</div>`).join('') + `</div>`;
   };
-  return { seiten, html, breite, sc, kurz };
+  return { seiten, html, breite, sc, kurz, cfg };
 }
 function zeichnePlay() {
   if (!play) return;
@@ -1493,13 +1507,25 @@ function zeichnePlay() {
   const W = F.clientWidth - 16, H = F.clientHeight - 16;
   const kurz = s.playAnsicht === 'kurz';
   G = kurz ? G_FLACH : G_KOMPAKT;                 // im Play kompakte Takte (gleiche Notengröße, weniger Leerraum)
-  let L = playSeiten(s, W, H);
-  // Kurzansicht: notfalls etwas verkleinern, damit der Song auf eine Seite passt
-  if (kurz) { let f = 1; while (L.seiten.length > 1 && f > 0.5) { f -= 0.02; L = playSeiten(s, W, H, f); } }
+  let L;
+  if (!kurz) L = playSeiten(s, W, H);
+  else {
+    // Kurzansicht: Seite immer auf volle Breite, Kopf/Abstände knapper; passt der Song nicht,
+    // werden zuerst die Zeilen flacher, erst danach wird (falls nötig) gleichmäßig verkleinert
+    // (Halbierungssuche, damit es auch auf dem iPad schnell geht)
+    const mit = (v, f) => playSeiten(s, W, H, f, { spar: true, nw: 120, v });
+    const suche = (lo, hi, probe) => { let best = null; for (let k = 0; k < 7; k++) { const m = (lo + hi) / 2, X = probe(m); if (X.seiten.length === 1) { best = X; lo = m; } else hi = m; } return best; };
+    L = mit(1, 1);
+    if (L.seiten.length > 1) {
+      const X = mit(0.5, 1);
+      if (X.seiten.length === 1) L = suche(0.5, 1, v => mit(v, 1)) || X;
+      else L = suche(0.4, 1, f => mit(0.5, f)) || mit(0.5, 0.4);
+    }
+  }
   play.seiten = L.seiten.length;
   if (play.seite < 0 || play.seite >= L.seiten.length) play.seite = play.seite < 0 ? L.seiten.length - 1 : Math.min(play.seite, L.seiten.length - 1);
   if (play.seite >= play.seiten - 1) play.halb = false;
-  const blatt = n => `<div class="blatt play-blatt${L.kurz ? ' akkordmodus' : ''}" style="width:${L.breite}px; zoom:${L.sc.toFixed(4)}">${L.html(n)}</div>`;
+  const blatt = n => `<div class="blatt play-blatt${L.kurz ? ' akkordmodus' : ''}${cfgKlassen(L.cfg || {})}" style="width:${L.breite}px; zoom:${L.sc.toFixed(4)};${cfgVars(L.cfg || {})}">${L.html(n)}</div>`;
   F.style.paddingTop = (8 + FENSTER_OBEN) + 'px';
   if (!play.halb) F.innerHTML = blatt(play.seite);
   else {
